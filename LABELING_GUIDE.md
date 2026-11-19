@@ -59,9 +59,13 @@ A generic authorization requirement alone does not specify sponsorship.
 - “We do not sponsor now or in the future. You must be authorized to work without sponsorship.”
   → not_available, required.
 - “Visa sponsorship is available for this position.” → available, null strength.
-- “Sponsorship is not offered for this role.” → not_available, null strength.
-  Use required only when the candidate is told they must meet it ("must",
-  "required", "only candidates who").
+- “Sponsorship is not offered for this role.” (outside any requirements list)
+  → not_available, null strength. The same line under a Requirements or
+  Minimum Qualifications heading, or with "must"/"required", → required.
+
+Quotes must contain the evidence itself (the GPA number, the dates, the
+sponsorship sentence). A heading such as "Position Requirements" is never a
+quote on its own.
 
 ## Citizenship or clearance
 

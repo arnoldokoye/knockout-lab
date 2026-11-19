@@ -44,9 +44,14 @@ start: YYYY-MM or null, duration_weeks: positive integer or null}. Record only
 supported components. Convert months to weeks at 4.33 per month, rounded
 (6 months = 26), and quote the duration text. Include all keys in each
 structured value.
-Strength: use required only when the posting tells the candidate they must meet
-it (must, required, only candidates who). A plain statement of fact such as
-"sponsorship is not offered" gets null strength."""
+Strength: required when the posting says the candidate must meet it (must,
+required, only candidates who) OR the line sits under a required, minimum or
+basic qualifications heading; preferred under preferred/nice-to-have wording or
+headings; null for a plain statement of fact outside those sections, such as
+"sponsorship is not offered for this role" or the internship term.
+Quotes: each stated quote must contain the evidence itself (the degree words,
+the GPA number, the dates, the sponsorship sentence). A heading alone is never
+a valid quote."""
 POSTING_TEMPLATE = "<untrusted_posting_json>\n{}\n</untrusted_posting_json>\n"
 PROMPT_HASH = hashlib.sha256((SYSTEM_PROMPT + POSTING_TEMPLATE).encode()).hexdigest()
 
@@ -165,7 +170,7 @@ def generate(pool, output, backend, limit=None):
                 failures += 1
                 seconds = time.monotonic() - started
                 print(f"id={posting['id']} backend={backend} seconds={seconds:.3f} "
-                      f"error={type(exc).__name__}", file=sys.stderr)
+                      f"error={type(exc).__name__}: {str(exc)[:300]}", file=sys.stderr)
                 continue
 
             seconds = time.monotonic() - started
