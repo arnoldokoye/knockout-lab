@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knockout labeler</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f2f4f3; --panel: #fff; --ink: #182620; --subtle: #4e5d55;
+  --line: #d7dfdb; --accent: #136243; --button: #146747; --on-button: #fff;
+  --keyword: #f3e4a9; --match: #bde8d3; --active: #edaf52; --error: #a02933;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #141b17; --panel: #1c2720; --ink: #e8eee9; --subtle: #b6c4bb;
+    --line: #405147; --accent: #94d9ad; --button: #a4dfb8; --on-button: #10271a;
+    --keyword: #604b19; --match: #245d44; --active: #886129; --error: #ffadb4;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; height: 100dvh; display: flex; flex-direction: column; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button, select, input, textarea { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 5px 8px; }
+button { cursor: pointer; white-space: nowrap; }
+button:disabled { opacity: .6; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+h1, h2, p { margin: 0; }
+a { color: var(--accent); }
+[hidden] { display: none !important; }
+header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 11px 18px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 17px; }
+#progress, #metadata, #shortcut-help, #hit-count { color: var(--subtle); }
+#workspace { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; padding: 12px; min-height: 0; flex: 1; }
+.pane { min-height: 0; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+#posting-header { flex-shrink: 0; padding: 13px 15px 8px; }
+#posting-title { font-size: clamp(19px, 2.1vw, 25px); line-height: 1.2; }
+#metadata { margin-top: 4px; font-size: 13px; }
+#search-tools { display: flex; gap: 6px; align-items: center; padding: 0 15px 9px; border-bottom: 1px solid var(--line); }
+#search { min-width: 0; flex: 1; }
+#hit-count { text-align: right; min-width: 45px; font-size: 12px; }
+#posting-scroll { overflow: auto; padding: 12px 15px 20px; }
+#posting-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.68; }
+mark { background: var(--keyword); color: inherit; border-radius: 2px; }
+mark.search { background: var(--match); }
+mark.current { background: var(--active); outline: 1px solid var(--ink); }
+#labels { overflow: auto; padding: 8px 11px; flex: 1; min-height: 0; }
+#blind { width: fit-content; padding: 2px 8px; margin: 1px 0 5px; border: 1px solid var(--accent); border-radius: 4px; color: var(--accent); font-size: 11px; font-weight: 700; }
+.field { padding: 7px 8px; margin-bottom: 5px; border: 1px solid var(--line); border-radius: 6px; }
+.field.active { border-color: var(--accent); box-shadow: inset 2px 0 var(--accent); }
+.field-head { display: flex; align-items: center; flex-wrap: wrap; column-gap: 6px; row-gap: 4px; }
+.field-head h2 { flex: 1; font-size: 14px; }
+.field-head select { padding: 2px 4px; }
+.badge { font-size: 10px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.values { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-top: 6px; }
+.values label { display: flex; flex: 1 1 90px; flex-direction: column; min-width: 0; font-size: 11px; color: var(--subtle); }
+.values input, .values select { min-width: 0; padding: 3px 5px; font-size: 13px; color: var(--ink); }
+.values input[type="checkbox"] { align-self: flex-start; margin-top: 6px; }
+.quotes { list-style: none; margin: 0; padding: 0; }
+.quotes li { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; padding-left: 6px; border-left: 2px solid var(--line); font-size: 12px; overflow-wrap: anywhere; }
+.quotes li span { flex: 1; }
+.quotes button { padding: 0 5px; line-height: 1.25; }
+#actions { flex-shrink: 0; padding: 8px 11px; border-top: 1px solid var(--line); }
+#notes { display: block; width: 100%; min-height: 42px; margin-bottom: 5px; resize: vertical; }
+#action-buttons { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#save { background: var(--button); color: var(--on-button); border-color: var(--button); font-weight: 650; }
+#shortcut-help { font-size: 11px; margin-top: 4px; }
+#error { color: var(--error); font-size: 12px; }
+#finished { padding: 18px; }
+@media (max-width: 740px) {
+  #workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 43fr) minmax(0, 57fr); gap: 6px; padding: 6px; }
+  #posting-header { padding: 6px 9px 4px; }
+  #posting-scroll { padding: 8px 9px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Knockout labeler</h1>
+  <p id="progress" aria-live="polite"></p>
+</header>
+<main id="workspace" hidden>
+  <section class="pane" aria-label="Posting">
+    <div id="posting-header">
+      <h2 id="posting-title"></h2>
+      <p id="metadata"></p>
+    </div>
+    <div id="search-tools">
+      <input type="search" id="search" placeholder="Search posting" aria-label="Search posting">
+      <span id="hit-count" aria-live="polite"></span>
+      <button type="button" id="previous-hit" aria-label="Previous highlight" title="Previous highlight (p)">↑</button>
+      <button type="button" id="next-hit" aria-label="Next highlight" title="Next highlight (n)">↓</button>
+    </div>
+    <div id="posting-scroll" tabindex="0"><p id="posting-text"></p></div>
+  </section>
+  <form id="form" class="pane" aria-label="Labels">
+    <div id="labels">
+      <p id="blind" hidden>BLIND</p>
+      <div id="fields"></div>
+    </div>
+    <div id="actions">
+      <textarea id="notes" rows="2" placeholder="Notes" aria-label="Notes"></textarea>
+      <p id="error" role="alert" hidden></p>
+      <div id="action-buttons">
+        <button type="submit" id="save">Save &amp; next</button>
+        <button type="button" id="skip">Skip</button>
+        <button type="button" id="unusable">Mark unusable</button>
+      </div>
+      <p id="shortcut-help">Ctrl/⌘+Enter save · s skip · u unusable · q quote · n/p highlights</p>
+    </div>
+  </form>
+</main>
+<section id="finished" hidden>
+  <p id="finished-message" role="status"></p>
+  <button type="button" id="retry" hidden>Retry skipped postings</button>
+</section>
+<noscript>Enable JavaScript to use the labeling page.</noscript>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const fieldSpecs = {
+  degree: ["Degree", {
+    min_level: ["Minimum level", ["none", "associate", "bachelor", "master", "phd"]],
+    kind: ["Degree status", ["enrolled_in", "earned", "either"]],
+    fields: ["Majors (comma-separated)", "text"],
+  }],
+  gpa_minimum: ["Minimum GPA", {value: ["GPA (4.0 scale)", "number", 0, 4]}],
+  graduation_window: ["Graduation window", {
+    earliest: ["Earliest month", "month"],
+    latest: ["Latest month", "month"],
+  }],
+  sponsorship: ["Sponsorship", {value: ["Sponsorship", ["not_available", "available"]]}],
+  citizenship_or_clearance: ["Citizenship or clearance", {
+    us_citizen_required: ["U.S. citizenship required", "checkbox"],
+    clearance: ["Clearance", ["none", "required", "obtainable"]],
+    other: ["Other restriction", "text"],
+  }],
+  term: ["Term", {
+    season: ["Season", ["spring", "summer", "fall", "winter", "year_round"]],
+    year: ["Year", "number", 1, 9999],
+    start: ["Start month", "month"],
+    duration_weeks: ["Weeks", "number", 1],
+  }],
+};
+const optionLabels = {
+  not_stated: "Not stated", enrolled_in: "Enrolled in", not_available: "Unavailable",
+  year_round: "Year-round", phd: "PhD", unclear: "Unclear",
+};
+const keyword = /\b(?:degrees?|associate(?:'s)?|bachelor(?:'s)?|master(?:'s)?|ph\.?d\.?|doctoral|doctorate|b\.?s\.?|b\.?a\.?|m\.?s\.?|m\.?b\.?a\.?|enrolled|pursuing|gpa|graduat\w*|sponsor\w*|citizen\w*|clearance|itar|intern\w*|co[- ]?op|spring|summer|fall|autumn|winter|year[- ]round)\b/gi;
+const skipped = new Set();
+const controls = new Map();
+let posting = null;
+let activeField = null;
+let started = 0;
+let busy = false;
+let hits = [];
+let hitIndex = -1;
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function select(id, values, placeholder) {
+  const node = element("select");
+  node.id = id;
+  const blank = element("option", placeholder);
+  blank.value = "";
+  node.append(blank);
+  for (const value of values) {
+    const label = optionLabels[value] || value[0].toUpperCase() + value.slice(1);
+    const option = element("option", label);
+    option.value = value;
+    node.append(option);
+  }
+  return node;
+}
+
+function setActive(key) {
+  if (activeField) controls.get(activeField).card.classList.remove("active");
+  activeField = key;
+  controls.get(key).card.classList.add("active");
+}
+
+function appendQuote(entry, quote) {
+  if (entry.quotes.includes(quote)) return;
+  const item = element("li");
+  const remove = element("button", "×");
+  remove.type = "button";
+  remove.setAttribute("aria-label", "Remove quote");
+  remove.addEventListener("click", () => {
+    entry.quotes.splice(entry.quotes.indexOf(quote), 1);
+    item.remove();
+  });
+  entry.quotes.push(quote);
+  item.append(element("span", quote), remove);
+  entry.quoteList.append(item);
+}
+
+function fieldCard(key, [title, specs], initial) {
+  const card = element("section", "", "field");
+  const heading = element("h2", title);
+  heading.id = key + "-heading";
+  card.setAttribute("aria-labelledby", heading.id);
+  const head = element("div", "", "field-head");
+  const status = select(key + "-status", ["stated", "not_stated", "unclear"], "Status");
+  status.setAttribute("aria-label", title + " status");
+  const strength = select(key + "-strength", ["required", "preferred"], "Strength");
+  strength.setAttribute("aria-label", title + " strength");
+  head.append(heading);
+  if (initial) head.append(element("span", "pre-filled", "badge"));
+  head.append(status, strength);
+  const values = element("div", "", "values");
+  const inputs = {};
+  for (const [name, [label, kind, min, max]] of Object.entries(specs)) {
+    const id = key + "-" + name;
+    const input = Array.isArray(kind) ? select(id, kind, "—") : element("input");
+    if (!Array.isArray(kind)) {
+      input.id = id;
+      input.type = kind;
+      if (min !== undefined) input.min = min;
+      if (max !== undefined) input.max = max;
+      if (kind === "number" && key === "gpa_minimum") input.step = "any";
+    }
+    const wrapper = element("label", label);
+    wrapper.append(input);
+    if (initial?.value != null) {
+      const value = name === "value" ? initial.value : initial.value[name];
+      if (kind === "checkbox") input.checked = Boolean(value);
+      else input.value = Array.isArray(value) ? value.join(", ") : value ?? "";
+    }
+    inputs[name] = input;
+    values.append(wrapper);
+  }
+  const quoteList = element("ul", "", "quotes");
+  const entry = {card, status, strength, inputs, quotes: [], quoteList};
+  controls.set(key, entry);
+  for (const quote of initial?.quotes ?? []) appendQuote(entry, quote);
+  status.value = initial?.status ?? "";
+  strength.value = initial?.strength ?? "";
+  function updateStatus() {
+    const stated = status.value === "stated";
+    const hasEvidence = stated || status.value === "unclear";
+    strength.hidden = !hasEvidence;
+    strength.disabled = !hasEvidence;
+    values.hidden = !stated;
+    for (const input of Object.values(inputs)) input.disabled = !stated;
+    quoteList.hidden = status.value === "not_stated";
+  }
+  status.addEventListener("change", updateStatus);
+  card.addEventListener("focusin", () => setActive(key));
+  card.addEventListener("pointerdown", () => setActive(key));
+  updateStatus();
+  card.append(head, values, quoteList);
+  return card;
+}
+
+function labelsFromForm(unusable) {
+  const labels = {};
+  for (const [key, {status, strength, inputs, quotes}] of controls) {
+    const state = unusable ? "not_stated" : status.value || "not_stated";
+    let value = null;
+    if (state === "stated") {
+      const values = {};
+      for (const [name, input] of Object.entries(inputs)) {
+        if (input.type === "checkbox") values[name] = input.checked;
+        else if (input.type === "number") values[name] = input.value === "" ? null : input.valueAsNumber;
+        else if (name === "fields") values[name] = input.value.split(",").map(word => word.trim()).filter(Boolean);
+        else values[name] = input.value.trim() || null;
+      }
+      value = "value" in values ? values.value : values;
+    }
+    labels[key] = {
+      status: state,
+      value,
+      strength: state === "not_stated" ? null : strength.value || null,
+      quotes: state === "not_stated" ? [] : quotes,
+    };
+  }
+  return labels;
+}
+
+function updateProgress(progress) {
+  const seconds = progress.median_seconds;
+  $("progress").textContent = progress.done + "/" + progress.total + " done · " +
+    progress.blind_done + " blind done · " +
+    (seconds === null ? "—" : Math.round(seconds) + " s") + " median";
+}
+
+function showError(message) {
+  $("error").textContent = message;
+  $("error").hidden = !message;
+}
+
+function findMatches(text, pattern) {
+  return [...text.matchAll(pattern)].map(match => [match.index, match.index + match[0].length]);
+}
+
+function highlight(target, text, query) {
+  const keywordRanges = findMatches(text, keyword);
+  const escaped = [...query].map(char => "\\u{" + char.codePointAt(0).toString(16) + "}").join("");
+  const searchRanges = query ? findMatches(text, new RegExp(escaped, "giu")) : [];
+  const ranges = keywordRanges.map(([start, end]) => ({start, end, search: false}))
+    .filter(range => !searchRanges.some(([start, end]) => start < range.end && end > range.start));
+  ranges.push(...searchRanges.map(([start, end]) => ({start, end, search: true})));
+  ranges.sort((a, b) => a.start - b.start);
+  const fragment = document.createDocumentFragment();
+  let offset = 0;
+  for (const {start, end, search} of ranges) {
+    fragment.append(text.slice(offset, start));
+    const mark = element("mark", text.slice(start, end), search ? "search" : "");
+    fragment.append(mark);
+    hits.push(mark);
+    offset = end;
+  }
+  fragment.append(text.slice(offset));
+  target.replaceChildren(fragment);
+}
+
+function renderHighlights() {
+  hits = [];
+  hitIndex = -1;
+  const query = $("search").value.trim();
+  highlight($("posting-title"), posting.title, query);
+  highlight($("posting-text"), posting.text, query);
+  if (query) hits = hits.filter(hit => hit.classList.contains("search"));
+  $("previous-hit").disabled = $("next-hit").disabled = !hits.length;
+  $("hit-count").textContent = String(hits.length);
+}
+
+function jumpHit(direction) {
+  if (!hits.length) return;
+  hits[hitIndex]?.classList.remove("current");
+  if (hitIndex < 0) hitIndex = direction === 1 ? 0 : hits.length - 1;
+  else hitIndex = (hitIndex + direction + hits.length) % hits.length;
+  const hit = hits[hitIndex];
+  hit.classList.add("current");
+  if ($("posting-text").contains(hit)) hit.scrollIntoView({block: "center"});
+  $("hit-count").textContent = (hitIndex + 1) + "/" + hits.length;
+}
+
+function attachSelection() {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || !selection.toString().trim()) return;
+  const range = selection.getRangeAt(0);
+  const targets = [$("posting-text"), $("posting-title")];
+  if (!targets.some(node => node.contains(range.startContainer) && node.contains(range.endContainer))) return;
+  const entry = controls.get(activeField);
+  if (!entry.status.value || entry.status.value === "not_stated") {
+    entry.status.value = "stated";
+    entry.status.dispatchEvent(new Event("change"));
+  }
+  appendQuote(entry, selection.toString().trim());
+  selection.removeAllRanges();
+  showError("");
+}
+
+function setBusy(value) {
+  busy = value;
+  for (const id of ["save", "skip", "unusable", "retry"]) $(id).disabled = value;
+}
+
+async function request(url, options) {
+  const response = await fetch(url, options);
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || "Request failed.");
+  return payload;
+}
+
+async function loadNext() {
+  try {
+    const query = skipped.size ? "?skip=" + encodeURIComponent(JSON.stringify([...skipped])) : "";
+    const result = await request("/api/next" + query);
+    updateProgress(result.progress);
+    posting = result.posting;
+    $("workspace").hidden = !posting;
+    $("finished").hidden = Boolean(posting);
+    if (!posting) {
+      $("finished-message").textContent = skipped.size ? "All remaining postings were skipped." : "Labeling queue complete.";
+      $("retry").textContent = "Retry skipped postings";
+      $("retry").hidden = !skipped.size;
+      return;
+    }
+    $("metadata").textContent = [posting.company, posting.location, posting.date_found].filter(Boolean).join(" · ");
+    $("search").value = "";
+    renderHighlights();
+    $("posting-scroll").scrollTop = 0;
+    $("blind").hidden = !posting.blind;
+    controls.clear();
+    activeField = null;
+    $("fields").replaceChildren(...Object.entries(fieldSpecs).map(([key, spec]) =>
+      fieldCard(key, spec, result.prelabel?.labels[key])));
+    setActive(controls.keys().next().value);
+    $("labels").scrollTop = 0;
+    $("notes").value = "";
+    showError("");
+    started = performance.now();
+  } catch (error) {
+    posting = null;
+    $("workspace").hidden = true;
+    $("finished").hidden = false;
+    $("finished-message").textContent = error.message;
+    $("retry").textContent = "Retry loading";
+    $("retry").hidden = false;
+  }
+}
+
+async function save(unusable) {
+  if (busy || !posting || (!unusable && !$("form").reportValidity())) return;
+  setBusy(true);
+  showError("");
+  try {
+    await request("/api/save", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        id: posting.id,
+        labels: labelsFromForm(unusable),
+        notes: $("notes").value,
+        unusable,
+        seconds_spent: (performance.now() - started) / 1000,
+      }),
+    });
+    await loadNext();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function skip() {
+  if (busy || !posting) return;
+  setBusy(true);
+  skipped.add(posting.id);
+  await loadNext();
+  setBusy(false);
+}
+
+$("form").addEventListener("submit", event => { event.preventDefault(); save(false); });
+$("unusable").addEventListener("click", () => save(true));
+$("skip").addEventListener("click", skip);
+$("retry").addEventListener("click", async () => {
+  setBusy(true);
+  skipped.clear();
+  await loadNext();
+  setBusy(false);
+});
+$("search").addEventListener("input", renderHighlights);
+$("search").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) jumpHit(event.shiftKey ? -1 : 1);
+});
+$("previous-hit").addEventListener("click", () => jumpHit(-1));
+$("next-hit").addEventListener("click", () => jumpHit(1));
+
+document.addEventListener("keydown", event => {
+  if (!posting || busy || event.isComposing) return;
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    save(false);
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat ||
+      event.target.closest("input, textarea, select, [contenteditable]")) return;
+  const action = {
+    q: attachSelection,
+    n: () => jumpHit(1),
+    p: () => jumpHit(-1),
+    s: skip,
+    u: () => save(true),
+  }[event.key.toLowerCase()];
+  if (action) {
+    event.preventDefault();
+    action();
+  }
+});
+loadNext();
+</script>
+</body>
+</html>
