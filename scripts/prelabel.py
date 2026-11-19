@@ -30,6 +30,7 @@ degree: {min_level: none|associate|bachelor|master|phd, kind: enrolled_in|earned
 fields: list of explicit majors}. Pursuing a degree means enrolled_in. Equivalent
 experience removes a strict degree floor. Student-track titles can establish
 degree eligibility. Returning to school alone does not establish a degree level.
+"Undergraduate" means bachelor unless an associate degree is named.
 gpa_minimum: number from 0 through 4. Other scales are unclear.
 graduation_window: {earliest: YYYY-MM or null, latest: YYYY-MM or null}. Inclusive
 month boundaries. Returning to school alone does not identify a graduation month.
@@ -40,7 +41,12 @@ none|required|obtainable|null, other: string or null}. ITAR US-person status alo
 does not require citizenship. Record it in other.
 term: {season: spring|summer|fall|winter|year_round|null, year: integer or null,
 start: YYYY-MM or null, duration_weeks: positive integer or null}. Record only
-supported components. Include all keys in each structured value."""
+supported components. Convert months to weeks at 4.33 per month, rounded
+(6 months = 26), and quote the duration text. Include all keys in each
+structured value.
+Strength: use required only when the posting tells the candidate they must meet
+it (must, required, only candidates who). A plain statement of fact such as
+"sponsorship is not offered" gets null strength."""
 POSTING_TEMPLATE = "<untrusted_posting_json>\n{}\n</untrusted_posting_json>\n"
 PROMPT_HASH = hashlib.sha256((SYSTEM_PROMPT + POSTING_TEMPLATE).encode()).hexdigest()
 

@@ -17,6 +17,11 @@ experience route as removing a strict degree minimum. Use `none` when the
 posting explicitly permits that route. A degree in a student-track title
 can establish enrollment eligibility. Returning to school establishes
 student status, so use unclear for degree when no level is supplied.
+"Undergraduate" means bachelor unless the posting names an associate
+degree, so "undergraduate or graduate degree" → bachelor.
+
+- “Actively enrolled in an accredited undergraduate or graduate degree
+  program.” → bachelor, enrolled_in, no fields, required.
 
 - “Required Qualifications. Currently pursuing a BS/MS in statistics.”
   → bachelor, enrolled_in, statistics, required.
@@ -54,6 +59,9 @@ A generic authorization requirement alone does not specify sponsorship.
 - “We do not sponsor now or in the future. You must be authorized to work without sponsorship.”
   → not_available, required.
 - “Visa sponsorship is available for this position.” → available, null strength.
+- “Sponsorship is not offered for this role.” → not_available, null strength.
+  Use required only when the candidate is told they must meet it ("must",
+  "required", "only candidates who").
 
 ## Citizenship or clearance
 
@@ -71,7 +79,11 @@ active clearance requirement from the ability to obtain one.
 
 Record the role's scheduled season, year, start month, or duration in weeks.
 Leave unsupported components null. Application and graduation dates are
-separate from the employment term.
+separate from the employment term. Convert months to weeks at 4.33 weeks per
+month, rounded (3 months → 13, 6 months → 26), and quote the duration text.
+
+- “Spring 2027 co-op. This assignment is intended to be 6 months in duration.”
+  → spring, 2027, null start unless stated, 26 weeks, null strength.
 
 - “This is a 10-week Summer 2027 internship beginning in June 2027.”
   → summer, 2027, 2027-06, 10 weeks, null strength.
