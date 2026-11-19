@@ -137,3 +137,18 @@ def test_blind_posting_never_returns_prelabels(store):
     row = json.loads(store.path.read_text(encoding="utf-8"))
     assert row["mode"] == "blind"
     assert row["prelabel_backend"] is None
+
+
+def test_blind_queue_serves_only_blind_postings_without_prelabels(tmp_path):
+    import json
+    from labeler.__main__ import LabelStore
+    rows = [
+        {"id": "a", "title": "Intern", "text": "Body a", "split": "test", "blind": True},
+        {"id": "b", "title": "Intern", "text": "Body b", "split": "dev", "blind": False},
+    ]
+    (tmp_path / "gold_pool.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    store = LabelStore(tmp_path, queue="blind")
+    first = store.next_posting(set())
+    assert first["posting"]["id"] == "a" and first["prelabel"] is None
+    assert store.next_posting({"a"})["posting"] is None
+    assert store.progress()["total"] == 1

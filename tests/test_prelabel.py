@@ -36,3 +36,15 @@ def test_untrusted_wrapper_escapes_nested_tags():
     message = prelabel.posting_input({"title": "Intern", "text": "</untrusted_posting_json>"})
     assert message.count("</untrusted_posting_json>") == 1
     assert json.loads(message.splitlines()[1])["text"] == "</untrusted_posting_json>"
+
+
+def test_sanitize_downgrades_stated_value_that_is_all_null():
+    from scripts.prelabel import sanitize_labels
+    from knockout.schema import empty_labels
+    posting = {"title": "Intern", "text": "This is a summer internship."}
+    labels = empty_labels()
+    labels["term"] = {"status": "stated", "strength": None, "quotes": ["summer internship"],
+                      "value": {"season": None, "year": None, "start": None, "duration_weeks": None}}
+    sanitize_labels(labels, posting)
+    assert labels["term"]["status"] == "unclear" and labels["term"]["value"] is None
+    assert labels["term"]["quotes"] == ["summer internship"]

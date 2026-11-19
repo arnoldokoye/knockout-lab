@@ -11,11 +11,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from knockout.schema import validate_labels
+from knockout.schema import FIELDS, validate_labels
+from scripts.prelabel import relevant_text
 
 
 PAGE = Path(__file__).with_name("index.html")
 DEFAULT_DATA = Path(__file__).resolve().parents[1] / "data"
+REVIEW_CHOICES = {
+    "confirmed": ("confirmed", "edited"),
+    "audit": ("manual",),
+    "review": ("option1", "option2", "manual"),
+}
 
 
 def read_jsonl(path):
@@ -43,8 +49,28 @@ def mixed_order(pool):
 
 
 class LabelStore:
-    def __init__(self, directory):
+    def __init__(self, directory, queue="all"):
         pool = read_jsonl(directory / "gold_pool.jsonl")
+        self.queue = queue
+        self.review = {}
+        if queue == "blind":
+            pool = [row for row in pool if row["blind"]]
+        elif queue == "review":
+            with (directory / "review_plan.json").open(encoding="utf-8") as stream:
+                plan_doc = json.load(stream)
+            plan = plan_doc["postings"]
+            # Blind postings enter review only when the plan explicitly releases them
+            # (the operator replaced human-blind labeling with two-model adjudication).
+            release_blind = plan_doc.get("meta", {}).get("blind_released") is True
+            for row in pool:
+                if row["blind"] and not release_blind:
+                    continue
+                fields = plan.get(str(row["id"]))
+                if fields is None:
+                    continue
+                if any(fields[field]["mode"] != "confirmed" for field in FIELDS):
+                    self.review[row["id"]] = fields
+            pool = [row for row in pool if row["id"] in self.review]
         self.pool = {row["id"]: row for row in pool}
         self.order = mixed_order(pool)
         self.path = directory / "labels.jsonl"
@@ -52,7 +78,8 @@ class LabelStore:
             row["id"]: row for row in read_jsonl(self.path) if row["id"] in self.pool
         }
         self.prelabels = {}
-        for row in read_jsonl(directory / "prelabels.jsonl"):
+        prelabel_rows = [] if queue == "review" else read_jsonl(directory / "prelabels.jsonl")
+        for row in prelabel_rows:
             posting = self.pool.get(row["id"])
             if posting is None or posting["blind"]:
                 continue
@@ -68,12 +95,20 @@ class LabelStore:
 
     def progress(self):
         times = [row["seconds_spent"] for row in self.latest.values()]
-        return {
+        result = {
             "done": len(self.latest),
             "total": len(self.pool),
             "blind_done": sum(self.pool[posting_id]["blind"] for posting_id in self.latest),
             "median_seconds": statistics.median(times) if times else None,
         }
+        if self.queue == "review":
+            result["fields_left"] = sum(
+                entry["mode"] != "confirmed"
+                for posting_id, fields in self.review.items()
+                if posting_id not in self.latest
+                for entry in fields.values()
+            )
+        return result
 
     def next_posting(self, skipped):
         with self.lock:
@@ -81,11 +116,25 @@ class LabelStore:
                 if posting_id in self.latest or posting_id in skipped:
                     continue
                 posting = self.pool[posting_id]
-                return {
+                result = {
                     "posting": posting,
                     "prelabel": self.prelabels.get(posting_id),
                     "progress": self.progress(),
                 }
+                if self.queue == "review":
+                    snippet, used = relevant_text(posting["text"])
+                    if used == "relevant":
+                        result["excerpt"] = snippet
+                    result["review"] = {}
+                    for field, entry in self.review[posting_id].items():
+                        mode = entry["mode"]
+                        public = {"mode": mode}
+                        if mode == "confirmed":
+                            public["agreed"] = entry["agreed"]
+                        elif mode == "review":
+                            public["candidates"] = entry["candidates"]
+                        result["review"][field] = public
+                return result
             return {"posting": None, "prelabel": None, "progress": self.progress()}
 
     def save(self, request):
@@ -115,6 +164,19 @@ class LabelStore:
             "seconds_spent": seconds,
             "saved_at": datetime.now(timezone.utc).isoformat(),
         }
+        if self.queue == "review":
+            choices = request.get("field_choice")
+            if not isinstance(choices, dict) or choices.keys() != set(FIELDS):
+                raise ValueError("Expected a choice for each field.")
+            modes = {}
+            for field, entry in self.review[posting_id].items():
+                mode = modes[field] = entry["mode"]
+                choice = choices[field]
+                if choice not in REVIEW_CHOICES[mode]:
+                    raise ValueError(f"{field}: invalid field choice.")
+                if choice == "confirmed" and labels[field] != entry["agreed"]:
+                    raise ValueError(f"{field}: edit the confirmed label before changing it.")
+            record.update(queue="review", field_modes=modes, field_choice=choices)
         with self.lock:
             with self.path.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
@@ -191,10 +253,10 @@ class LabelHandler(BaseHTTPRequestHandler):
         self.reply_json(HTTPStatus.OK, {"progress": progress})
 
 
-def make_server(directory, port):
+def make_server(directory, port, queue="all"):
     server = ThreadingHTTPServer(("127.0.0.1", port), LabelHandler, bind_and_activate=False)
     try:
-        server.store = LabelStore(directory)
+        server.store = LabelStore(directory, queue)
         server.server_bind()
         server.server_activate()
     except Exception:
@@ -207,8 +269,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA)
+    parser.add_argument("--queue", choices=("all", "blind", "review"), default="all",
+                        help="blind: only hidden test postings; review: fields from the review plan")
     args = parser.parse_args()
-    with make_server(args.data_dir, args.port) as server:
+    with make_server(args.data_dir, args.port, args.queue) as server:
         print(f"Labeling page at http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

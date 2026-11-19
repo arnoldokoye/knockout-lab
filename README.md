@@ -69,6 +69,38 @@ repository root. The test suite uses pytest.
    gitleaks detect --no-banner --source .
    ```
 
+## Gold review workflow
+
+1. Label the blind postings from scratch.
+
+   ```sh
+   .venv/bin/python -m labeler --queue blind
+   ```
+
+2. Stop the blind server. Build the review plan from the two pre-label sets,
+   then start the review queue at the same URL. Keep the same plan through
+   review and merge so saved option numbers map back to the original sources.
+
+   ```sh
+   .venv/bin/python -m scripts.build_review --pool data/gold_pool.jsonl --a data/prelabels_v3.jsonl --b-glob 'data/claude_label/out/batch*.jsonl' --out data/review_plan.json --audit-rate 0.15 --seed 20261119
+   .venv/bin/python -m labeler --queue review
+   ```
+
+   The queue shows the number of fields still to review. Confirmed fields
+   have an **Edit** button. Fill blank cards from the posting. For cards
+   with options, choose and edit either option or enter a label manually.
+   Both queues append to `data/labels.jsonl`.
+
+3. Merge into the final gold set.
+
+   ```sh
+   .venv/bin/python -m scripts.merge_gold --pool data/gold_pool.jsonl --plan data/review_plan.json --labels data/labels.jsonl --out data/gold.jsonl
+   ```
+
+   The merge prefers saved labels and fills untouched confirmed fields from
+   the plan. It lists incomplete postings it leaves out and reports audit
+   agreement and option picks by source.
+
 ## Privacy
 
 The sampler opens SQLite in read-only mode. It reads only the

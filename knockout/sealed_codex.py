@@ -111,15 +111,24 @@ def verify_prompt_input(model, effort):
     return len(rendered), rendered
 
 
-def run(prompt, model, effort, timeout=240):
-    """Run one sealed codex exec; return (last_message_text, stderr_tail)."""
+def run(prompt, model, effort, timeout=240, output_schema=None):
+    """Run one sealed codex exec; return (last_message_text, stderr_tail).
+
+    output_schema: optional path to a JSON Schema. It is copied into the temp
+    home (never the model's workspace) and passed as --output-schema.
+    """
     codex_bin = _codex_bin()
     with _Sealed() as box:
         out = Path(box.home) / "last_message.txt"
+        schema_args = []
+        if output_schema is not None:
+            schema_copy = Path(box.home) / "output_schema.json"
+            shutil.copyfile(output_schema, schema_copy)
+            schema_args = ["--output-schema", str(schema_copy)]
         cmd = [codex_bin, "exec", "--skip-git-repo-check", "--ephemeral",
                "--ignore-user-config", "--ignore-rules", "-m", model,
                "-c", f'model_reasoning_effort="{effort}"', *_config_args(codex_bin),
-               "-o", str(out), "-"]
+               *schema_args, "-o", str(out), "-"]
         result = subprocess.run(cmd, input=prompt, capture_output=True, text=True,
                                 timeout=timeout, cwd=box.cwd, env=box.env)
         if result.returncode != 0:

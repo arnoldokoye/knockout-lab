@@ -1,0 +1,401 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "degree",
+  "gpa_minimum",
+  "graduation_window",
+  "sponsorship",
+  "citizenship_or_clearance",
+  "term"
+ ],
+ "properties": {
+  "degree": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "status",
+    "value",
+    "strength",
+    "quotes"
+   ],
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "stated",
+      "not_stated",
+      "unclear"
+     ]
+    },
+    "value": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "min_level",
+      "kind",
+      "fields"
+     ],
+     "properties": {
+      "min_level": {
+       "type": "string",
+       "enum": [
+        "none",
+        "associate",
+        "bachelor",
+        "master",
+        "phd"
+       ]
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "enrolled_in",
+        "earned",
+        "either"
+       ]
+      },
+      "fields": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "strength": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "required",
+      "preferred",
+      null
+     ]
+    },
+    "quotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "gpa_minimum": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "status",
+    "value",
+    "strength",
+    "quotes"
+   ],
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "stated",
+      "not_stated",
+      "unclear"
+     ]
+    },
+    "value": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "strength": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "required",
+      "preferred",
+      null
+     ]
+    },
+    "quotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "graduation_window": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "status",
+    "value",
+    "strength",
+    "quotes"
+   ],
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "stated",
+      "not_stated",
+      "unclear"
+     ]
+    },
+    "value": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "earliest",
+      "latest"
+     ],
+     "properties": {
+      "earliest": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+      },
+      "latest": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+      }
+     }
+    },
+    "strength": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "required",
+      "preferred",
+      null
+     ]
+    },
+    "quotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "sponsorship": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "status",
+    "value",
+    "strength",
+    "quotes"
+   ],
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "stated",
+      "not_stated",
+      "unclear"
+     ]
+    },
+    "value": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "not_available",
+      "available",
+      null
+     ]
+    },
+    "strength": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "required",
+      "preferred",
+      null
+     ]
+    },
+    "quotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "citizenship_or_clearance": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "status",
+    "value",
+    "strength",
+    "quotes"
+   ],
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "stated",
+      "not_stated",
+      "unclear"
+     ]
+    },
+    "value": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "us_citizen_required",
+      "clearance",
+      "other"
+     ],
+     "properties": {
+      "us_citizen_required": {
+       "type": "boolean"
+      },
+      "clearance": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "enum": [
+        "none",
+        "required",
+        "obtainable",
+        null
+       ]
+      },
+      "other": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    },
+    "strength": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "required",
+      "preferred",
+      null
+     ]
+    },
+    "quotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "term": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "status",
+    "value",
+    "strength",
+    "quotes"
+   ],
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "stated",
+      "not_stated",
+      "unclear"
+     ]
+    },
+    "value": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "season",
+      "year",
+      "start",
+      "duration_weeks"
+     ],
+     "properties": {
+      "season": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "enum": [
+        "spring",
+        "summer",
+        "fall",
+        "winter",
+        "year_round",
+        null
+       ]
+      },
+      "year": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      },
+      "start": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+      },
+      "duration_weeks": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      }
+     }
+    },
+    "strength": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "required",
+      "preferred",
+      null
+     ]
+    },
+    "quotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

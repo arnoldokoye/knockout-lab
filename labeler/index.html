@@ -52,6 +52,8 @@ mark.current { background: var(--active); outline: 1px solid var(--ink); }
 .field-head h2 { flex: 1; font-size: 14px; }
 .field-head select { padding: 2px 4px; }
 .badge { font-size: 10px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.field-options { display: flex; gap: 6px; margin-top: 6px; }
+.field-options button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .values { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-top: 6px; }
 .values label { display: flex; flex: 1 1 90px; flex-direction: column; min-width: 0; font-size: 11px; color: var(--subtle); }
 .values input, .values select { min-width: 0; padding: 3px 5px; font-size: 13px; color: var(--ink); }
@@ -90,6 +92,7 @@ mark.current { background: var(--active); outline: 1px solid var(--ink); }
       <span id="hit-count" aria-live="polite"></span>
       <button type="button" id="previous-hit" aria-label="Previous highlight" title="Previous highlight (p)">↑</button>
       <button type="button" id="next-hit" aria-label="Next highlight" title="Next highlight (n)">↓</button>
+      <button type="button" id="toggle-full" hidden title="Switch between the relevant excerpts and the full posting (f)">Show full posting</button>
     </div>
     <div id="posting-scroll" tabindex="0"><p id="posting-text"></p></div>
   </section>
@@ -106,7 +109,7 @@ mark.current { background: var(--active); outline: 1px solid var(--ink); }
         <button type="button" id="skip">Skip</button>
         <button type="button" id="unusable">Mark unusable</button>
       </div>
-      <p id="shortcut-help">Ctrl/⌘+Enter save · s skip · u unusable · q quote · n/p highlights</p>
+      <p id="shortcut-help">Ctrl/⌘+Enter save · s skip · u unusable · q quote · n/p highlights · f full posting</p>
     </div>
   </form>
 </main>
@@ -150,6 +153,7 @@ const keyword = /\b(?:degrees?|associate(?:'s)?|bachelor(?:'s)?|master(?:'s)?|ph
 const skipped = new Set();
 const controls = new Map();
 let posting = null;
+let isReviewQueue = false;
 let activeField = null;
 let started = 0;
 let busy = false;
@@ -189,9 +193,11 @@ function appendQuote(entry, quote) {
   const item = element("li");
   const remove = element("button", "×");
   remove.type = "button";
+  remove.disabled = entry.locked;
   remove.setAttribute("aria-label", "Remove quote");
   remove.addEventListener("click", () => {
     entry.quotes.splice(entry.quotes.indexOf(quote), 1);
+    entry.modified = true;
     item.remove();
   });
   entry.quotes.push(quote);
@@ -199,7 +205,22 @@ function appendQuote(entry, quote) {
   entry.quoteList.append(item);
 }
 
-function fieldCard(key, [title, specs], initial) {
+function fillCard(entry, label) {
+  entry.status.value = label?.status ?? "";
+  entry.strength.value = label?.strength ?? "";
+  for (const [name, input] of Object.entries(entry.inputs)) {
+    const value = name === "value" ? label?.value : label?.value?.[name];
+    if (input.type === "checkbox") input.checked = Boolean(value);
+    else input.value = Array.isArray(value) ? value.join(", ") : value ?? "";
+  }
+  entry.quotes = [];
+  entry.quoteList.replaceChildren();
+  for (const quote of label?.quotes ?? []) appendQuote(entry, quote);
+  entry.selected = label;
+  entry.modified = false;
+}
+
+function fieldCard(key, [title, specs], initial, review) {
   const card = element("section", "", "field");
   const heading = element("h2", title);
   heading.id = key + "-heading";
@@ -226,40 +247,77 @@ function fieldCard(key, [title, specs], initial) {
     }
     const wrapper = element("label", label);
     wrapper.append(input);
-    if (initial?.value != null) {
-      const value = name === "value" ? initial.value : initial.value[name];
-      if (kind === "checkbox") input.checked = Boolean(value);
-      else input.value = Array.isArray(value) ? value.join(", ") : value ?? "";
-    }
     inputs[name] = input;
     values.append(wrapper);
   }
   const quoteList = element("ul", "", "quotes");
-  const entry = {card, status, strength, inputs, quotes: [], quoteList};
+  const locked = review?.mode === "confirmed";
+  const entry = {
+    card, status, strength, inputs, quotes: [], quoteList, locked,
+    choice: locked ? "confirmed" : "manual",
+  };
   controls.set(key, entry);
-  for (const quote of initial?.quotes ?? []) appendQuote(entry, quote);
-  status.value = initial?.status ?? "";
-  strength.value = initial?.strength ?? "";
   function updateStatus() {
     const stated = status.value === "stated";
     const hasEvidence = stated || status.value === "unclear";
+    status.disabled = entry.locked;
     strength.hidden = !hasEvidence;
-    strength.disabled = !hasEvidence;
+    strength.disabled = entry.locked || !hasEvidence;
     values.hidden = !stated;
-    for (const input of Object.values(inputs)) input.disabled = !stated;
+    for (const input of Object.values(inputs)) input.disabled = entry.locked || !stated;
     quoteList.hidden = status.value === "not_stated";
   }
   status.addEventListener("change", updateStatus);
   card.addEventListener("focusin", () => setActive(key));
   card.addEventListener("pointerdown", () => setActive(key));
+  card.addEventListener("input", () => { entry.modified = true; });
+  if (locked) {
+    const badge = element("span", "✓ confirmed", "badge");
+    const edit = element("button", "Edit");
+    edit.type = "button";
+    edit.addEventListener("click", () => {
+      entry.locked = false;
+      entry.choice = "edited";
+      for (const button of quoteList.querySelectorAll("button")) button.disabled = false;
+      updateStatus();
+      status.focus();
+      badge.remove();
+      edit.remove();
+    });
+    head.append(badge, edit);
+  }
+  card.append(head);
+  if (review?.candidates) {
+    const options = element("div", "", "field-options");
+    const buttons = review.candidates.map((candidate, index) => {
+      const button = element("button", "Option " + (index + 1));
+      button.type = "button";
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", () => {
+        fillCard(entry, candidate);
+        entry.choice = "option" + (index + 1);
+        for (const option of buttons) option.setAttribute("aria-pressed", String(option === button));
+        updateStatus();
+      });
+      return button;
+    });
+    options.append(...buttons);
+    card.append(options);
+  }
+  card.append(values, quoteList);
+  fillCard(entry, review?.agreed ?? initial);
   updateStatus();
-  card.append(head, values, quoteList);
   return card;
 }
 
 function labelsFromForm(unusable) {
   const labels = {};
-  for (const [key, {status, strength, inputs, quotes}] of controls) {
+  for (const [key, entry] of controls) {
+    const {status, strength, inputs, quotes} = entry;
+    if (entry.locked || (!unusable && entry.selected && !entry.modified && entry.choice !== "manual")) {
+      labels[key] = entry.selected;
+      continue;
+    }
     const state = unusable ? "not_stated" : status.value || "not_stated";
     let value = null;
     if (state === "stated") {
@@ -284,6 +342,12 @@ function labelsFromForm(unusable) {
 
 function updateProgress(progress) {
   const seconds = progress.median_seconds;
+  if (progress.fields_left !== undefined) {
+    $("progress").textContent = progress.fields_left + " fields left to review · " +
+      progress.done + "/" + progress.total + " postings done · " +
+      (seconds === null ? "—" : Math.round(seconds) + " s") + " median";
+    return;
+  }
   $("progress").textContent = progress.done + "/" + progress.total + " done · " +
     progress.blind_done + " blind done · " +
     (seconds === null ? "—" : Math.round(seconds) + " s") + " median";
@@ -319,12 +383,26 @@ function highlight(target, text, query) {
   target.replaceChildren(fragment);
 }
 
+let excerpt = null;
+let showFull = false;
+
+function displayText() {
+  return excerpt && !showFull ? excerpt : posting.text;
+}
+
+function toggleFull() {
+  if (!excerpt) return;
+  showFull = !showFull;
+  $("toggle-full").textContent = showFull ? "Show excerpts only" : "Show full posting";
+  renderHighlights();
+}
+
 function renderHighlights() {
   hits = [];
   hitIndex = -1;
   const query = $("search").value.trim();
   highlight($("posting-title"), posting.title, query);
-  highlight($("posting-text"), posting.text, query);
+  highlight($("posting-text"), displayText(), query);
   if (query) hits = hits.filter(hit => hit.classList.contains("search"));
   $("previous-hit").disabled = $("next-hit").disabled = !hits.length;
   $("hit-count").textContent = String(hits.length);
@@ -348,11 +426,13 @@ function attachSelection() {
   const targets = [$("posting-text"), $("posting-title")];
   if (!targets.some(node => node.contains(range.startContainer) && node.contains(range.endContainer))) return;
   const entry = controls.get(activeField);
+  if (entry.locked) return;
   if (!entry.status.value || entry.status.value === "not_stated") {
     entry.status.value = "stated";
     entry.status.dispatchEvent(new Event("change"));
   }
   appendQuote(entry, selection.toString().trim());
+  entry.modified = true;
   selection.removeAllRanges();
   showError("");
 }
@@ -375,6 +455,7 @@ async function loadNext() {
     const result = await request("/api/next" + query);
     updateProgress(result.progress);
     posting = result.posting;
+    isReviewQueue = Boolean(result.review);
     $("workspace").hidden = !posting;
     $("finished").hidden = Boolean(posting);
     if (!posting) {
@@ -385,13 +466,17 @@ async function loadNext() {
     }
     $("metadata").textContent = [posting.company, posting.location, posting.date_found].filter(Boolean).join(" · ");
     $("search").value = "";
+    excerpt = result.excerpt || null;
+    showFull = false;
+    $("toggle-full").hidden = !excerpt;
+    $("toggle-full").textContent = "Show full posting";
     renderHighlights();
     $("posting-scroll").scrollTop = 0;
-    $("blind").hidden = !posting.blind;
+    $("blind").hidden = !posting.blind || isReviewQueue;
     controls.clear();
     activeField = null;
     $("fields").replaceChildren(...Object.entries(fieldSpecs).map(([key, spec]) =>
-      fieldCard(key, spec, result.prelabel?.labels[key])));
+      fieldCard(key, spec, result.prelabel?.labels[key], result.review?.[key])));
     setActive(controls.keys().next().value);
     $("labels").scrollTop = 0;
     $("notes").value = "";
@@ -412,16 +497,29 @@ async function save(unusable) {
   setBusy(true);
   showError("");
   try {
+    const payload = {
+      id: posting.id,
+      labels: labelsFromForm(unusable),
+      notes: $("notes").value,
+      unusable,
+      seconds_spent: (performance.now() - started) / 1000,
+    };
+    if (isReviewQueue) {
+      if (!unusable) {
+        for (const [key, entry] of controls) {
+          if (entry.status.value) continue;
+          entry.status.focus();
+          throw new Error("Choose a status for " + fieldSpecs[key][0] + ".");
+        }
+      }
+      payload.field_choice = Object.fromEntries(Array.from(controls, ([key, entry]) => [
+        key, unusable && entry.choice.startsWith("option") ? "manual" : entry.choice,
+      ]));
+    }
     await request("/api/save", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        id: posting.id,
-        labels: labelsFromForm(unusable),
-        notes: $("notes").value,
-        unusable,
-        seconds_spent: (performance.now() - started) / 1000,
-      }),
+      body: JSON.stringify(payload),
     });
     await loadNext();
   } catch (error) {
@@ -449,6 +547,7 @@ $("retry").addEventListener("click", async () => {
   setBusy(false);
 });
 $("search").addEventListener("input", renderHighlights);
+$("toggle-full").addEventListener("click", toggleFull);
 $("search").addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) jumpHit(event.shiftKey ? -1 : 1);
 });
@@ -470,6 +569,7 @@ document.addEventListener("keydown", event => {
     p: () => jumpHit(-1),
     s: skip,
     u: () => save(true),
+    f: toggleFull,
   }[event.key.toLowerCase()];
   if (action) {
     event.preventDefault();

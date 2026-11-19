@@ -9,6 +9,19 @@ When unsure, select **unclear**, attach the relevant quote, and add a note.
 Mark the posting unusable if it merges different jobs and you cannot tell
 which requirements belong to the advertised role.
 
+## Headings and strength (applies to every field)
+
+- Required headings: "Requirements", "Qualifications" (plain), "Minimum" or
+  "Basic Qualifications", "What you'll bring", "You have", "We're looking for".
+- Preferred headings: "Preferred", "Desired", "Nice to have", "Bonus",
+  "Ideal candidate", "We're excited if you have".
+- The heading decides strength unless the line itself says must or required.
+  "Minimum 3.0 GPA" under a Desired heading → preferred.
+- A line outside any qualifications list, with no must or required wording,
+  gets null strength.
+- Use the **Mark unusable** button for a merged posting whose requirements you
+  cannot assign to the advertised role.
+
 ## Degree
 
 Record the minimum level, whether the candidate needs to pursue or already
@@ -19,6 +32,16 @@ can establish enrollment eligibility. Returning to school establishes
 student status, so use unclear for degree when no level is supplied.
 "Undergraduate" means bachelor unless the posting names an associate
 degree, so "undergraduate or graduate degree" → bachelor.
+
+- **No level named** ("pursuing a degree in computer science") → unclear,
+  quote the line, and note the majors.
+- **Kind.** For an intern or co-op posting, a degree line means enrolled_in
+  unless it says completed or earned. "Pursuing or completed" → either. A
+  new-grad or full-time posting → earned.
+- **Fields.** List only majors named in the degree requirement itself. Leave
+  out catch-alls ("or related field", "STEM disciplines"). Leave out majors given
+  only as examples ("e.g.", "such as") or only under a preferred heading.
+- **High school diploma floor** → none, either, no fields.
 
 - “Actively enrolled in an accredited undergraduate or graduate degree
   program.” → bachelor, enrolled_in, no fields, required.
@@ -50,6 +73,14 @@ mapped to inclusive month bounds.
   → earliest 2026-12, latest 2027-06, required.
 - “Must be returning to school after the internship.”
   → unclear, required, with a note about the missing graduation bounds.
+- A year only ("Class of 2028", "graduating in 2028") → earliest 2028-01,
+  latest 2028-12. A range of years spans all of them.
+- A season only ("graduating Fall 2027") → unclear with the quote. Seasons do
+  not map to exact months.
+- **Class standing** ("rising seniors", "junior or senior standing",
+  "sophomore or higher") → unclear, quote the line, and write the standing
+  in the note, for example "class standing: rising senior". It is a real
+  knockout, so keep the evidence.
 
 ## Sponsorship
 
@@ -62,6 +93,12 @@ A generic authorization requirement alone does not specify sponsorship.
 - “Sponsorship is not offered for this role.” (outside any requirements list)
   → not_available, null strength. The same line under a Requirements or
   Minimum Qualifications heading, or with "must"/"required", → required.
+- “We will not consider candidates who require sponsorship.” → not_available,
+  required.
+- Permanent, unrestricted, or indefinite work authorization required →
+  not_available, required. It excludes anyone who needs a visa.
+- CPT/OPT-only statements, J-1-only, or transfer-only sponsorship → unclear
+  with a note.
 
 Quotes must contain the evidence itself (the GPA number, the dates, the
 sponsorship sentence). A heading such as "Position Requirements" is never a
@@ -72,6 +109,13 @@ quote on its own.
 Use the citizen flag for explicit U.S. citizenship only. Record U.S. person,
 residency, or similar eligibility language under `other`. Distinguish an
 active clearance requirement from the ability to obtain one.
+
+`other` holds legal-status, residency, and identity-based eligibility limits:
+U.S. person, permanent resident, a state or years-in-U.S. residency rule,
+another country's citizenship, a program open only to one group. Plain work
+authorization never goes here (that is sponsorship or nothing). Neither does a
+driver's license or an age rule. Keep `other` short; the wording does not need
+to match anyone else's.
 
 - “Candidates must be US persons (ITAR).” → citizen false, clearance null,
   other “US persons (ITAR)”, required.
@@ -85,6 +129,13 @@ Record the role's scheduled season, year, start month, or duration in weeks.
 Leave unsupported components null. Application and graduation dates are
 separate from the employment term. Convert months to weeks at 4.33 weeks per
 month, rounded (3 months → 13, 6 months → 26), and quote the duration text.
+
+- Record weeks only when the posting states weeks or months. A range ("10-12
+  weeks") or a span of dates → null weeks, with the range in the note.
+- Name the season from months when every month falls in one season
+  (June–August → summer).
+- "Must be available June through August" → required. A plain term fact →
+  null strength.
 
 - “Spring 2027 co-op. This assignment is intended to be 6 months in duration.”
   → spring, 2027, null start unless stated, 26 weeks, null strength.
