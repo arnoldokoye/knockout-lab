@@ -32,9 +32,12 @@ fields: list of explicit majors}. Pursuing a degree means enrolled_in. Equivalen
 experience removes a strict degree floor. Student-track titles can establish
 degree eligibility. Returning to school alone does not establish a degree level.
 "Undergraduate" means bachelor unless an associate degree is named.
-gpa_minimum: number from 0 through 4. Other scales are unclear.
+gpa_minimum: number from 0 through 4. Other scales are unclear. A GPA line is required
+unless it has preferred wording or sits under a preferred heading.
 graduation_window: {earliest: YYYY-MM or null, latest: YYYY-MM or null}. Inclusive
 month boundaries. Returning to school alone does not identify a graduation month.
+Enrollment during the internship alone is not_stated; only a rule to return to
+school after the internship is unclear.
 sponsorship: not_available|available. Work authorization without sponsorship
 means not_available. A generic authorization requirement does not establish this.
 citizenship_or_clearance: {us_citizen_required: boolean, clearance:
@@ -70,9 +73,10 @@ permanent, unrestricted or indefinite work authorization both mean
 not_available, required. CPT/OPT-only, J-1-only or transfer-only is unclear.
 citizenship other: only legal-status, residency, or group-eligibility limits
 (U.S. person, permanent resident, residency rules, another country's
-citizenship). Never plain work authorization, a driver's license or age.
+citizenship). Never plain work authorization, a driver's license, age, a
+work-location rule or an event-attendance rule.
 Term: weeks only from stated weeks or months; a range or a span of dates gives
-null weeks. Name the season when every month falls in it. "Must be available"
+null weeks. Name the season when every month falls in it. January-May is spring. "Must be available"
 wording is required."""
 POSTING_TEMPLATE = "<untrusted_posting_json>\n{}\n</untrusted_posting_json>\n"
 RELEVANT_NOTE = ("\nThe text holds only the posting excerpts that can carry these six fields, "
@@ -261,6 +265,16 @@ def generate(pool, output, backend, limit=None, input_mode="full", schema=False)
             try:
                 labels, usage = call_backend(backend, posting, output.parent, input_mode, schema)
                 sanitize_labels(labels, posting)
+            except RuntimeError as exc:
+                if "usage limit" in str(exc):
+                    # Account wall: every later call would fail too. Stop; a rerun resumes.
+                    print(f"stopped: usage limit after {attempts - 1} new labels; "
+                          f"{str(exc)[-160:]}", file=sys.stderr)
+                    return failures + 1
+                failures += 1
+                print(f"id={posting['id']} backend={backend} error=RuntimeError: "
+                      f"{str(exc)[-300:]}", file=sys.stderr)
+                continue
             except (OSError, subprocess.SubprocessError, ValueError, UnicodeError) as exc:
                 failures += 1
                 seconds = time.monotonic() - started

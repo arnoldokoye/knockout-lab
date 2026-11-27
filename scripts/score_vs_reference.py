@@ -29,6 +29,8 @@ def load(path):
 
 def loose(value):
     """Decision content only: free-text `other` becomes present/absent, majors a lowercase set."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        value = float(value)  # GPA 3 and 3.0 are the same answer
     if isinstance(value, dict):
         value = dict(value)
         if "other" in value:
@@ -40,10 +42,13 @@ def loose(value):
 
 def same(a, b, lenient=False):
     if lenient:
+        # Strength counts only as preferred vs not: required and null both bind.
         va, vb = loose(a["value"]), loose(b["value"])
+        sa, sb = (x.get("strength") == "preferred" for x in (a, b))
     else:
         va, vb = (json.dumps(x["value"], sort_keys=True) for x in (a, b))
-    return a["status"] == b["status"] and va == vb and a.get("strength") == b.get("strength")
+        sa, sb = a.get("strength"), b.get("strength")
+    return a["status"] == b["status"] and va == vb and sa == sb
 
 
 def main():

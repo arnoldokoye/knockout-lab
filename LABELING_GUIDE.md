@@ -60,6 +60,8 @@ record it in the note.
 
 - “Minimum cumulative GPA of 3.0/4.0.” → 3.0, required.
 - “Preferred GPA of 8.5 out of 10.” → unclear, preferred, with a note on the scale.
+- A GPA line with no preferred wording and no preferred heading → required,
+  even in a plain list with no heading (“A cumulative 3.0 GPA.” → 3.0, required).
 
 ## Graduation window
 
@@ -73,6 +75,10 @@ mapped to inclusive month bounds.
   → earliest 2026-12, latest 2027-06, required.
 - “Must be returning to school after the internship.”
   → unclear, required, with a note about the missing graduation bounds.
+- Enrollment *during* the internship ("must remain enrolled throughout the
+  internship", "enrolled full time in Fall 2027") → not_stated. Every student
+  meets it; the degree field records enrollment. Only a rule to return to school
+  *after* the internship stays unclear.
 - A year only ("Class of 2028", "graduating in 2028") → earliest 2028-01,
   latest 2028-12. A range of years spans all of them.
 - A season only ("graduating Fall 2027") → unclear with the quote. Seasons do
@@ -114,7 +120,8 @@ active clearance requirement from the ability to obtain one.
 U.S. person, permanent resident, a state or years-in-U.S. residency rule,
 another country's citizenship, a program open only to one group. Plain work
 authorization never goes here (that is sponsorship or nothing). Neither does a
-driver's license or an age rule. Keep `other` short; the wording does not need
+driver's license or an age rule, a work-location rule ("must be physically
+located in the U.S."), or an event-attendance rule. Keep `other` short; the wording does not need
 to match anyone else's.
 
 - “Candidates must be US persons (ITAR).” → citizen false, clearance null,
@@ -134,6 +141,7 @@ month, rounded (3 months → 13, 6 months → 26), and quote the duration text.
   weeks") or a span of dates → null weeks, with the range in the note.
 - Name the season from months when every month falls in one season
   (June–August → summer).
+- A January–May co-op or internship → spring.
 - "Must be available June through August" → required. A plain term fact →
   null strength.
 
