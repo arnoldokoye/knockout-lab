@@ -1,115 +1,174 @@
 # knockout-lab
 
-Build a hand-labeled, time-split set of entry-level job postings and measure
-how well an existing regex extractor identifies explicit eligibility
-requirements. Labels use six typed fields and cite verbatim evidence.
-See [the schema](SCHEMA.md) and [the labeling guide](LABELING_GUIDE.md).
+This project fine-tunes a 1.7B open model (`Qwen/Qwen3-1.7B`, LoRA) to extract six job-posting eligibility ("knockout") fields as JSON with verbatim quotes. On an 80-posting time-split test set (480 fields), the fine-tuned model reaches 88.8% field accuracy, up from 56.9% for a regex baseline and 50.0% for the same model untrained. The teacher model (GPT-6.1 Terra) scores 94.8%.
 
-The project plan is gold set → regex baseline → teacher baselines → LoRA
-supervised fine-tuning on 0.6B–4B models → a quantized local model → an
-optional Jobhunt backend.
+## Results
 
-## Local workflow
+Evaluated on 80 held-out postings (480 fields) with `scripts/score_preds.py`. `full` is field-level exact accuracy under lenient rules; `status` is `stated` / `not_stated` / `unclear` accuracy.
 
-Project code uses the Python 3.14 standard library. Run commands from the
-repository root. The test suite uses pytest.
+| model | valid JSON | full | status |
+| --- | --- | --- | --- |
+| regex baseline (knockout.baselines.regex_vetoes) | 80/80 | 56.9% | 61.9% |
+| always "not_stated" floor | - | 53.1% | - |
+| Qwen3-1.7B zero-shot (zs17) | 4/80 | 50.0% | 50.0% |
+| Qwen3-1.7B LoRA, 1,000 rows (q17-1k) | 80/80 | 80.6% | 89.0% |
+| Qwen3-1.7B LoRA, 4,286 rows (q17) | 80/80 | 88.8% | 93.5% |
+| Qwen3-4B LoRA (q4b) | pending | pending | pending |
+| Teacher GPT-6.1 Terra | 80/80 | 94.8% | 96.9% |
+| GPT-6.2 Sol (*helped build the answer key, so inflated) | 80/80 | 96.2% | 97.1% |
 
-1. Sample the gold pool and check its manifest.
+Scaling training data from 1,000 rows (`q17-1k`) to 4,286 rows (`q17`) raised `full` accuracy from 80.6% to 88.8%.
 
-   ```sh
-   python3.14 -m scripts.sample_gold --seed 20261119
-   ```
+Per-field correct out of 80:
 
-   The sampler defaults to `~/internship-hunter/data/jobs.db`. To use a
-   different local jobs database, pass `--db PATH`. It writes
-   `data/gold_pool.jsonl` and `data/gold_pool_manifest.json`.
+| model | degree | gpa_minimum | graduation_window | sponsorship | citizenship_or_clearance | term |
+| --- | --- | --- | --- | --- | --- | --- |
+| regex | 11 | 70 | 46 | 54 | 66 | 26 |
+| zs17 | 2 | 64 | 36 | 51 | 63 | 24 |
+| q17-1k | 40 | 79 | 60 | 76 | 71 | 61 |
+| q17 | 64 | 79 | 65 | 78 | 74 | 66 |
+| Terra | 69 | 80 | 75 | 79 | 76 | 76 |
+| Sol | 76 | 80 | 75 | 80 | 75 | 76 |
 
-2. To exercise pre-labeling locally, use a synthetic pool and a separate
-   output file. The fake backend returns empty labels deterministically.
+## What it extracts
 
-   ```sh
-   python3.14 -m scripts.prelabel --backend fake --pool data/synthetic_pool.jsonl --output data/fake_prelabels.jsonl --limit 10
-   ```
+Each prediction is one JSON object with six keys. Every key has four fields: `status` (`stated`, `not_stated`, or `unclear`), `value`, `strength` (`required`, `preferred`, or `null`), and `quotes` (case-sensitive verbatim substrings from the posting title or body). See [SCHEMA.md](SCHEMA.md) and [LABELING_GUIDE.md](LABELING_GUIDE.md) for the full specification.
 
-   The optional `claude` and `codex` backends require explicit approval to
-   send posting text to their respective model services. The script skips
-   blind rows, caches successful calls, and defaults to writing
-   `data/prelabels.jsonl`. Rerun the same command to resume.
+- `degree`: minimum level (`none`, `associate`, `bachelor`, `master`, `phd`), `kind` (`enrolled_in`, `earned`, `either`), and explicitly named majors (`fields`).
+- `gpa_minimum`: numeric floor from 0 to 4 on a 4.0 scale. In the downstream tool, GPA is recorded as information and is never used as an automatic disqualifier.
+- `graduation_window`: inclusive `YYYY-MM` bounds (`earliest`, `latest`), either nullable.
+- `sponsorship`: `"not_available"` or `"available"` when stated.
+- `citizenship_or_clearance`: `us_citizen_required` (boolean), `clearance` (`none`, `required`, `obtainable`, or `null`), and `other` for residency or legal-status limits.
+- `term`: `season` (`spring`, `summer`, `fall`, `winter`, `year_round`), `year`, `start` (`YYYY-MM`), and `duration_weeks`.
 
-3. Start the labeler and open `http://127.0.0.1:8765`.
+Example output shape (invented values):
 
-   ```sh
-   python3.14 -m labeler --port 8765
-   ```
+```json
+{
+  "degree": {
+    "status": "stated",
+    "value": {"min_level": "bachelor", "kind": "enrolled_in", "fields": ["Computer Science"]},
+    "strength": "required",
+    "quotes": ["Currently pursuing a BS in Computer Science."]
+  },
+  "gpa_minimum": {"status": "not_stated", "value": null, "strength": null, "quotes": []},
+  "graduation_window": {
+    "status": "stated",
+    "value": {"earliest": "2027-05", "latest": "2027-12"},
+    "strength": "required",
+    "quotes": ["Graduating between May 2027 and December 2027."]
+  },
+  "sponsorship": {
+    "status": "stated",
+    "value": "not_available",
+    "strength": "required",
+    "quotes": ["Must be authorized to work without sponsorship."]
+  },
+  "citizenship_or_clearance": {"status": "not_stated", "value": null, "strength": null, "quotes": []},
+  "term": {
+    "status": "stated",
+    "value": {"season": "summer", "year": 2027, "start": "2027-06", "duration_weeks": 10},
+    "strength": null,
+    "quotes": ["10-week Summer 2027 internship starting June 2027."]
+  }
+}
+```
 
-   Click a field to focus it, select an excerpt, and press **Q** to attach
-   it. Press **N** or **P** to jump between highlights. Use **Ctrl/⌘+Enter**
-   to save and advance, **S** to skip, or **U** for an unusable posting.
-   The server appends decisions to `data/labels.jsonl`. Evaluation uses
-   the latest decision for each ID.
+## Method
 
-4. Generate regex predictions, then evaluate against saved labels.
+**Data and time split.** Public job postings came from the author's own job-search tracker. Posting text is not redistributed (`data/` and `out/` are gitignored). The training pool contains postings before 2026-10-09. The test set contains 80 postings from 2026-10-09 to 2026-11-19, 65 of which are Workday postings. Training postings came mostly from job aggregators, while the test set came from company ATS career sites.
 
-   ```sh
-   python3.14 -m knockout.baselines.regex_vetoes
-   python3.14 -m scripts.evaluate --pred out/regex_predictions.jsonl --gold data/labels.jsonl --split test
-   ```
+**Answer key.** `data/gold.jsonl` (80 postings x 6 fields = 480 fields) is model-built and human-audited on a small sample. Two independent model label sets (Claude Opus and GPT-6.2 Sol) were compared. The 72 disagreeing fields plus 15 re-check fields were settled by GPT-6.2 Astra (high reasoning) in a sealed setup. The author made 4 labeling-rule rulings (added to [LABELING_GUIDE.md](LABELING_GUIDE.md)) and ran a blind 20-field spot check: 10/20 matched on first pass, and after reviewing the differences against the posting and guide, the key was judged right on about 17/20. Fifteen fields were corrected in `gold_overrides.json`.
 
-   The adapter defaults to `~/jobhunt-build/out`. Use `--jobhunt-path PATH`
-   for another checkout. The evaluator reads `data/gold_pool.jsonl` for
-   split and evidence text. It reports per-field metrics and decision
-   accuracy for the sample profile, with bootstrap intervals for the
-   overall, blind, and prefilled cohorts. A different profile can be
-   supplied with `--profile PATH`.
+**Teacher labels.** GPT-6.1 Terra (low reasoning) labeled 4,514 of 4,539 training-pool postings with 0 invalid outputs. Model calls ran sealed with a fresh temporary config, tools disabled, and a prompt-input leak check that fails closed. See [knockout/sealed_codex.py](knockout/sealed_codex.py).
 
-5. Run the tests and history scan.
+**SFT dataset.** `scripts/make_sft.py` splits the 4,514 teacher-labeled postings into 4,288 train and 226 validation rows (5% held out). Dropping 2 training rows over 4,096 tokens leaves 4,286 rows. Median length is about 952 tokens per example. Fine-tuned models use a one-line system prompt (`short`); the zero-shot baseline uses the full labeling instructions (`full`). Both receive the same keyword-filtered posting excerpts.
 
-   ```sh
-   .venv/bin/python -m pytest -q
-   gitleaks detect --no-banner --source .
-   ```
+**Training.** `q17` fine-tunes `Qwen/Qwen3-1.7B` with LoRA (`r=16`, `alpha=32`, dropout `0.05`, all linear layers), cosine LR `2e-4`, 3% warmup, 2 epochs, effective batch size 16, `bf16`, gradient checkpointing, and group-by-length sampling. Training loss is computed only on assistant output tokens. On one NVIDIA A100 40GB on Penn State's ROAR cluster, `q17` ran in 26.7 minutes to a final validation loss of 0.0152. Inference takes 1.86 s per posting at batch size 8. The smoke test plus 3 jobs used about 0.15 cluster compute credits.
 
-## Gold review workflow
+**Scoring.** `scripts/score_preds.py` scores each prediction file against `data/gold.jsonl`:
+- Any prediction that fails JSON parsing or breaks the schema counts as all six fields `not_stated`. That matches what a downstream filter sees.
+- Quotes that do not appear verbatim in the posting title or text are removed, and any affected stated field is downgraded to `unclear` via `scripts.prelabel.sanitize_labels`.
+- `status` checks whether the predicted `status` matches the answer key.
+- `full` checks `status`, `value`, and `strength` under lenient rules (`scripts.score_vs_reference.same(..., lenient=True)`): `strength` checks only `preferred` vs non-preferred (`required` and `null` both bind), numeric GPAs compare as floats, `degree.fields` compares as a lowercase set, and `citizenship_or_clearance.other` checks presence vs absence.
 
-1. Label the blind postings from scratch.
+## Error analysis
 
-   ```sh
-   .venv/bin/python -m labeler --queue blind
-   ```
+Across the 480 test fields, `q17` got 54 fields wrong:
+- 37 where the student was wrong and the teacher was right.
+- 10 where the student copied a teacher mistake.
+- 7 where student and teacher were wrong in different ways.
 
-2. Stop the blind server. Build the review plan from the two pre-label sets,
-   then start the review queue at the same URL. Keep the same plan through
-   review and merge so saved option numbers map back to the original sources.
+The student beat the teacher on 8 fields. The net gap to GPT-6.1 Terra is 29 fields.
 
-   ```sh
-   .venv/bin/python -m scripts.build_review --pool data/gold_pool.jsonl --a data/prelabels_v3.jsonl --b-glob 'data/claude_label/out/batch*.jsonl' --out data/review_plan.json --audit-rate 0.15 --seed 20261119
-   .venv/bin/python -m labeler --queue review
-   ```
+The weakest fields for `q17` are `degree` (64/80), `graduation_window` (65/80), and `term` (66/80). Degree misses cluster around three issues: `earned` vs `enrolled_in` kind, which majors belong in `fields`, and `unclear` vs `stated`.
 
-   The queue shows the number of fields still to review. Confirmed fields
-   have an **Edit** button. Fill blank cards from the posting. For cards
-   with options, choose and edit either option or enter a label manually.
-   Both queues append to `data/labels.jsonl`.
+## Limitations
 
-3. Merge into the final gold set.
+- **Distribution shift.** Training postings came mostly from job aggregators before 2026-10-09; the test set came from company ATS career sites (65/80 Workday) after 2026-10-09.
+- **Model-built answer key.** `data/gold.jsonl` is 80 postings built by models and audited by a human on a 20-field blind sample. GPT-6.2 Sol helped build the key, so its 96.2% score is inflated.
+- **Zero-shot format failure.** Untrained `Qwen3-1.7B` produced valid schema JSON on only 4 of 80 postings. Its 50.0% score reflects format failure; a fairer zero-shot baseline with constrained JSON decoding is future work.
+- **Data and weights.** Job posting text (`data/`, `out/`) is not redistributed, and fine-tuned weights are not published yet.
 
-   ```sh
-   .venv/bin/python -m scripts.merge_gold --pool data/gold_pool.jsonl --plan data/review_plan.json --labels data/labels.jsonl --out data/gold.jsonl
-   ```
+## Reproduce
 
-   The merge prefers saved labels and fills untouched confirmed fields from
-   the plan. It lists incomplete postings it leaves out and reports audit
-   agreement and option picks by source.
+`data/` and `out/` are gitignored and absent from the repository. Bring your own SQLite jobs database or synthetic pool to run the pipeline. Core code uses Python 3.14; cluster training uses Python 3.12 with PyTorch, Transformers, PEFT, and Accelerate.
+
+Local tests, synthetic pre-labeling, labeler UI, and regex baseline:
+
+```sh
+.venv/bin/python -m pytest -q
+python3.14 -m scripts.prelabel --backend fake --pool data/synthetic_pool.jsonl --output data/fake_prelabels.jsonl --limit 10
+python3.14 -m labeler --port 8765
+python3.14 -m knockout.baselines.regex_vetoes
+python3.14 -m scripts.evaluate --pred out/regex_predictions.jsonl --gold data/labels.jsonl --split test
+```
+
+Build the chat-format SFT files locally (no GPU):
+
+```sh
+python3.14 -m scripts.make_sft
+```
+
+Set up the cluster environment, cache base weights on the login node, and submit jobs (update the `#SBATCH` account line in `roar/*.sbatch` for your allocation):
+
+```sh
+bash roar/setup.sh
+sbatch code/roar/smoke.sbatch
+sbatch code/roar/train.sbatch q17 Qwen/Qwen3-1.7B
+sbatch code/roar/train.sbatch q17-1k Qwen/Qwen3-1.7B --limit 1000
+sbatch code/roar/zeroshot.sbatch zs17 Qwen/Qwen3-1.7B
+```
+
+Score prediction files against the answer key:
+
+```sh
+python -m scripts.score_preds data/gold.jsonl data/roar/preds/*.jsonl
+```
+
+Rebuild the answer key from two pre-label sets (review queue, then merge):
+
+```sh
+.venv/bin/python -m scripts.build_review --pool data/gold_pool.jsonl --a data/prelabels_v3.jsonl --b-glob 'data/claude_label/out/batch*.jsonl' --out data/review_plan.json --audit-rate 0.15 --seed 20261119
+.venv/bin/python -m labeler --queue review
+.venv/bin/python -m scripts.merge_gold --pool data/gold_pool.jsonl --plan data/review_plan.json --labels data/labels.jsonl --out data/gold.jsonl
+```
 
 ## Privacy
 
-The sampler opens SQLite in read-only mode. It reads only the
-`jobs` columns `id`, `title`, `company`, `location`, `job_url`, `source`,
-`description`, `date_found`, and `date_posted`. It leaves the source
-database and upstream projects untouched. Inputs, posting text,
-labels, and predictions stay in ignored `data/` and `out/` directories.
-Use synthetic postings in tests and documentation. Keep personal
-information, credentials, and environment files out of the repository.
-The labeler binds to loopback, and sampling, labeling, and regex scoring
-run locally. The fake backend is the only pre-label backend exercised
-during tests.
+The sampler opens the source SQLite database read-only and reads only posting
+columns (id, title, company, location, URL, source, description, dates).
+Posting text, labels and predictions stay in the ignored `data/` and `out/`
+folders. Tests and docs use synthetic postings. The labeler binds to loopback.
+Pre-labeling with a hosted model sends posting text to that provider, so it
+runs only with explicit approval; tests use the offline `fake` backend.
+
+## Status and next steps
+
+Model weights are not published yet. Work in progress and planned next steps:
+
+- **Qwen3-4B LoRA (`q4b`).** The first attempt ran out of GPU memory at the epoch boundary. Rerunning with `--batch 2 --accum 8` (same effective batch 16) and a checkpoint saved each epoch.
+- **Quantization.** Export 4-bit GGUF weights and re-score CPU inference on the same 80 test postings.
+- **Deployment.** Package inference in Docker and AWS Lambda.
+- **Active learning.** Label and train on about 1,400 unused ATS postings from companies absent from the test set.
+- **Integration.** Wire the model into the author's job-application tool.
