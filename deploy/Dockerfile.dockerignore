@@ -1,0 +1,11 @@
+data/
+out/
+.venv/
+tests/
+.git/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+roar/
+labeler/

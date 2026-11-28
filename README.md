@@ -154,6 +154,25 @@ Rebuild the answer key from two pre-label sets (review queue, then merge):
 .venv/bin/python -m scripts.merge_gold --pool data/gold_pool.jsonl --plan data/review_plan.json --labels data/labels.jsonl --out data/gold.jsonl
 ```
 
+### Quantized CPU model
+
+Export a fine-tuned adapter to f16 GGUF on the cluster (login node setup once, then CPU Slurm job):
+
+```sh
+bash code/roar/setup_llamacpp.sh
+sbatch code/roar/export.sbatch q17
+```
+
+Pull `/storage/work/$USER/knockout/q17-export` to `out/q17-export`, then quantize, serve, evaluate, and score locally on macOS (Homebrew `llama.cpp`):
+
+```sh
+brew install llama.cpp
+llama-quantize out/q17-export/model-f16.gguf out/q17-export/model-q4_k_m.gguf Q4_K_M
+llama-server -m out/q17-export/model-q4_k_m.gguf -c 4096 -t 4
+python -m scripts.eval_gguf --prompts out/q17-export/prompts_test80.jsonl --out data/roar/preds/q17-q4.jsonl
+python -m scripts.score_preds data/gold.jsonl data/roar/preds/q17-q4.jsonl
+```
+
 ## Privacy
 
 The sampler opens the source SQLite database read-only and reads only posting
