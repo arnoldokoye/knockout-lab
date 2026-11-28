@@ -58,9 +58,17 @@ def load_model(model_path: str | None = None):
     return Llama(
         model_path=path,
         n_ctx=4096,
-        n_threads=os.cpu_count() or 1,
+        n_threads=thread_count(),
         verbose=False,
     )
+
+
+def thread_count() -> int:
+    """N_THREADS overrides the CPU count (use the performance-core count on Apple Silicon hosts)."""
+    raw = os.environ.get("N_THREADS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return os.cpu_count() or 1
 
 
 def get_model():

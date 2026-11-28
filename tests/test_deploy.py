@@ -4,6 +4,7 @@ import ast
 import base64
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -254,3 +255,11 @@ def test_non_verbatim_quote_dropped(monkeypatch):
         "strength": "required",
         "quotes": ["Minimum GPA 3.2"],
     }
+
+
+def test_thread_count_env_override(monkeypatch):
+    monkeypatch.setenv("N_THREADS", "4")
+    assert handler.thread_count() == 4
+    for bad in ("", "0", "-2", "four"):
+        monkeypatch.setenv("N_THREADS", bad)
+        assert handler.thread_count() == (os.cpu_count() or 1)

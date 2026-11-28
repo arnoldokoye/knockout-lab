@@ -32,6 +32,7 @@ curl -sS -X POST "http://localhost:9000/2015-03-31/functions/function/invocation
 
 Optional environment variables you can pass via `-e`:
 - `MODEL_PATH` (default `/opt/model/model.gguf`)
+- `N_THREADS` (default: CPU count; set `-e N_THREADS=4` on an M1/M2 host so threads stay on performance cores)
 - `MODEL_NAME` (default `knockout-q17-q4_k_m`)
 - `MAX_CHARS` (default `30000`)
 - `DEMO_KEY` (if set, Function URL `POST` requests must send matching `x-demo-key` header)
