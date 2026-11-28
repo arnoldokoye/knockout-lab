@@ -192,10 +192,24 @@ folders. Tests and docs use synthetic postings. The labeler binds to loopback.
 Pre-labeling with a hosted model sends posting text to that provider, so it
 runs only with explicit approval; tests use the offline `fake` backend.
 
+## Deployment
+
+The 4-bit model runs on AWS Lambda (us-east-2) as an arm64 container image built from [deploy/](deploy/). A Function URL accepts a posting's title and text and returns the six fields as JSON. POST requests need a demo key, and concurrency is capped at 2.
+
+| Measure | Value |
+| --- | --- |
+| Image | 1.49 GB compressed (llama-cpp-python 0.3.38 built for Graviton2 with dotprod and fp16) |
+| Memory | 3,008 MB configured, 2,741 MB peak |
+| Cold start | 91 s for the first request |
+| Warm request | 21.5 s model time, 23 s end to end, on the synthetic sample posting |
+| Cost | about 69 GB-seconds per warm request, so Lambda's monthly free tier covers roughly 5,800 requests |
+
+The deployed function returned the same labels as the local Lambda emulator on the sample posting. Building llama.cpp for baseline armv8 instead of Graviton2 made the same request about 9 times slower in local testing.
+
 ## Status and next steps
 
 Model weights are not published yet. Work in progress and planned next steps:
 
-- **Deployment.** Package inference in Docker and AWS Lambda.
+- **More Lambda memory.** New AWS accounts are capped at 3,008 MB. At 10,240 MB Lambda allocates 6 vCPUs, which should cut warm latency.
 - **Active learning.** Label and train on about 1,400 unused ATS postings from companies absent from the test set.
 - **Integration.** Wire the model into the author's job-application tool.

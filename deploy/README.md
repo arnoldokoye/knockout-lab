@@ -87,7 +87,7 @@ Wait a few seconds for IAM propagation before creating the function.
 
 ### 3. Create the Lambda function
 
-Uses `arm64`, 10,240 MB memory (maximizes vCPU allocation for CPU inference), 120 s timeout, and default ephemeral storage (512 MB).
+Uses `arm64`, 3,008 MB memory, a 300 s timeout, and default ephemeral storage (512 MB). New accounts cannot exceed 3,008 MB; use 10,240 MB (6 vCPUs) once the account limit allows it.
 
 ```sh
 aws lambda create-function \
@@ -96,8 +96,8 @@ aws lambda create-function \
   --code ImageUri="${ECR_URI}:latest" \
   --role "arn:aws:iam::${ACCOUNT_ID}:role/${ROLE_NAME}" \
   --architectures arm64 \
-  --memory-size 10240 \
-  --timeout 120 \
+  --memory-size 3008 \
+  --timeout 300 \
   --environment "Variables={MODEL_NAME=knockout-q17-q4_k_m,DEMO_KEY=replace-with-a-random-secret}" \
   --region "${AWS_REGION}"
 ```
@@ -129,7 +129,17 @@ aws lambda add-permission \
   --principal "*" \
   --function-url-auth-type NONE \
   --region "${AWS_REGION}"
+
+aws lambda add-permission \
+  --function-name "${FUNCTION_NAME}" \
+  --statement-id FunctionURLInvokeAllowPublicAccess \
+  --action lambda:InvokeFunction \
+  --principal "*" \
+  --invoked-via-function-url \
+  --region "${AWS_REGION}"
 ```
+
+Current Lambda requires both permissions for a public Function URL. Use `${ECR_URI}:q17-q4` (or your own tag) in place of `:latest` if you tag images by model.
 
 Because `--auth-type NONE` exposes a public HTTPS endpoint, set `DEMO_KEY` in the function's environment variables and include `-H "x-demo-key: <your-secret>"` on `POST` requests. `GET` returns a small health payload (`{"status": "ok", "model": "..."}`) and `OPTIONS` returns `204` for CORS preflight.
 
@@ -172,7 +182,7 @@ aws ecr delete-repository \
 
 ## Cost and latency notes
 
-- **Latency:** to be measured (both cold start and warm inference on Graviton at 10,240 MB).
+- **Latency (measured 2026-11-28, 3,008 MB):** 91 s cold start, about 23 s per warm request on the sample posting; peak memory 2,741 MB.
 - **Lambda free tier:** 400,000 GB-seconds/month. At 10 GB memory and ~15 s per request (150 GB-seconds/request), roughly 2,600 requests/month fit within the free tier.
 - **ECR storage:** about $0.10 USD/GB-month for the container image.
 - **Cost cap:** reserved concurrency of 2 prevents runaway parallel invocations.
