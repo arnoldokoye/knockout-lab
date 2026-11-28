@@ -1,6 +1,6 @@
 """LoRA fine-tune of a small chat model on the teacher labels. Loss only on the answer tokens.
 
-python roar/train.py --model Qwen/Qwen3-1.7B --data data/sft --out runs/qwen3-1.7b
+python train/train.py --model Qwen/Qwen3-1.7B --data data/sft --out runs/qwen3-1.7b
 """
 
 import argparse

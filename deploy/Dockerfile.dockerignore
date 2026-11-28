@@ -7,5 +7,5 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.db
-roar/
+train/
 labeler/

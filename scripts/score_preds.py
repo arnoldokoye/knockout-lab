@@ -1,4 +1,4 @@
-"""Score ROAR prediction files against the answer key.
+"""Score prediction files against the answer key.
 
 python -m scripts.score_preds data/gold.jsonl out/preds/*.jsonl
 A prediction that fails to parse, or breaks the schema, counts as all fields not_stated

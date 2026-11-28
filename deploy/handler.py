@@ -35,7 +35,7 @@ if not logger.handlers:
 _MODEL = None
 
 
-# Copied verbatim from roar/predict.py.
+# Copied verbatim from train/predict.py.
 def parse(raw):
     text = raw.strip()
     if "</think>" in text:

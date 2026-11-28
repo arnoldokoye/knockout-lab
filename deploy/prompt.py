@@ -2,7 +2,7 @@
 
 from scripts.prelabel import posting_input, relevant_text
 
-# Must match roar/common.py SHORT_PROMPT verbatim.
+# Must match train/common.py SHORT_PROMPT verbatim.
 SHORT_PROMPT = (
     "Extract the six job-eligibility knockout fields (degree, gpa_minimum, "
     "graduation_window, sponsorship, citizenship_or_clearance, term) from the "

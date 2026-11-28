@@ -115,7 +115,7 @@ The weakest fields for `q17` are `degree` (64/80), `graduation_window` (65/80), 
 
 ## Reproduce
 
-`data/` and `out/` are gitignored and absent from the repository. Bring your own SQLite jobs database or synthetic pool to run the pipeline. Core code uses Python 3.14; cluster training uses Python 3.12 with PyTorch, Transformers, PEFT, and Accelerate.
+`data/` and `out/` are gitignored and absent from the repository. Bring your own SQLite jobs database or synthetic pool to run the pipeline. Core code uses Python 3.14. Training uses Python 3.12 with PyTorch, Transformers, PEFT, and Accelerate on one CUDA GPU.
 
 Local tests, synthetic pre-labeling, labeler UI, and regex baseline:
 
@@ -133,20 +133,24 @@ Build the chat-format SFT files locally (no GPU):
 python3.14 -m scripts.make_sft
 ```
 
-Set up the cluster environment, cache base weights on the login node, and submit jobs. The scripts name no Slurm account, so set yours first with `export SBATCH_ACCOUNT=<your_allocation>` or pass `sbatch -A <your_allocation>`:
+Train, predict, and run the zero-shot baseline on a CUDA GPU (one A100 40GB was used here). Copy `train/` and `data/sft/` to the GPU machine:
 
 ```sh
-bash roar/setup.sh
-sbatch code/roar/smoke.sbatch
-sbatch code/roar/train.sbatch q17 Qwen/Qwen3-1.7B
-sbatch code/roar/train.sbatch q17-1k Qwen/Qwen3-1.7B --limit 1000
-sbatch code/roar/zeroshot.sbatch zs17 Qwen/Qwen3-1.7B
+python3.12 -m venv .venv-train && . .venv-train/bin/activate
+pip install -r train/requirements.txt
+python train/train.py --model Qwen/Qwen3-1.7B --data data/sft --out runs/q17
+python train/predict.py --model Qwen/Qwen3-1.7B --adapter runs/q17/adapter --data data/sft --prompt short --out preds/q17.jsonl
+python train/train.py --model Qwen/Qwen3-1.7B --data data/sft --out runs/q17-1k --limit 1000
+python train/train.py --model Qwen/Qwen3-4B --data data/sft --out runs/q4b --batch 2 --accum 8
+python train/predict.py --model Qwen/Qwen3-1.7B --data data/sft --prompt full --out preds/zs17.jsonl
 ```
+
+Add `--limit 64 --epochs 1` to `train.py` for a quick smoke test. On a 40 GB GPU, the 4B model needs `--batch 2 --accum 8` (same effective batch of 16).
 
 Score prediction files against the answer key:
 
 ```sh
-python -m scripts.score_preds data/gold.jsonl data/roar/preds/*.jsonl
+python -m scripts.score_preds data/gold.jsonl preds/*.jsonl
 ```
 
 Rebuild the answer key from two pre-label sets (review queue, then merge):
@@ -159,26 +163,26 @@ Rebuild the answer key from two pre-label sets (review queue, then merge):
 
 ### Quantized CPU model
 
-Export a fine-tuned adapter to f16 GGUF on the cluster (login node setup once, then CPU Slurm job):
+Merge the adapter, render the 80 test prompts, and convert to f16 GGUF with llama.cpp's converter. This runs on CPU:
 
 ```sh
-bash code/roar/setup_llamacpp.sh
-sbatch code/roar/export.sbatch q17
+git clone https://github.com/ggml-org/llama.cpp
+pip install ./llama.cpp/gguf-py sentencepiece protobuf
+LLAMA_CPP_DIR=llama.cpp python train/export.py --model Qwen/Qwen3-1.7B --adapter runs/q17/adapter --data data/sft --out runs/q17/export
 ```
 
-Quantize on the cluster too (builds `llama-quantize` from the same checkout and writes a SHA-256 file), then pull only the 4-bit file:
+Quantize to 4-bit with `llama-quantize` (Homebrew `llama.cpp`, or build that target from the clone). It needs about 4 GB of free disk:
 
 ```sh
-sbatch code/roar/quantize.sbatch q17 Q4_K_M
-scp <user>@submit.hpc.psu.edu:/storage/work/<user>/knockout/q17-export/model-q4_k_m.gguf model/model.gguf
+llama-quantize runs/q17/export/model-f16.gguf model/model.gguf Q4_K_M
 ```
 
 Serve, evaluate, and score locally on macOS (Homebrew `llama.cpp`):
 
 ```sh
 llama-server -m model/model.gguf -c 4096 -np 1
-python -m scripts.eval_gguf --prompts out/q17-export/prompts_test80.jsonl --out data/roar/preds/q17-q4.jsonl
-python -m scripts.score_preds data/gold.jsonl data/roar/preds/q17-q4.jsonl
+python -m scripts.eval_gguf --prompts runs/q17/export/prompts_test80.jsonl --out preds/q17-q4.jsonl
+python -m scripts.score_preds data/gold.jsonl preds/q17-q4.jsonl
 ```
 
 Q4_K_M shrinks the model from 3.3 GB to 1.0 GB and costs 1.9 points of `full` accuracy (88.8% to 86.9%); 429 of 480 fields are identical to the full-precision run. On an 8 GB M2 MacBook Pro under memory pressure it averaged 15.5 s per posting (median 14.8 s).

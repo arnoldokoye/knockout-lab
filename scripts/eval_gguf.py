@@ -4,8 +4,8 @@ Full local flow (macOS with Homebrew llama.cpp):
   brew install llama.cpp
   llama-quantize out/q17-export/model-f16.gguf out/q17-export/model-q4_k_m.gguf Q4_K_M
   llama-server -m out/q17-export/model-q4_k_m.gguf -c 4096 -t <threads>
-  python -m scripts.eval_gguf --prompts out/q17-export/prompts_test80.jsonl --out data/roar/preds/q17-q4.jsonl
-  python -m scripts.score_preds data/gold.jsonl data/roar/preds/q17-q4.jsonl
+  python -m scripts.eval_gguf --prompts runs/q17/export/prompts_test80.jsonl --out preds/q17-q4.jsonl
+  python -m scripts.score_preds data/gold.jsonl preds/q17-q4.jsonl
 """
 
 import argparse
@@ -15,7 +15,7 @@ import urllib.request
 from pathlib import Path
 
 
-# Copied verbatim from roar/predict.py: roar/predict.py imports torch at module level,
+# Copied verbatim from train/predict.py: train/predict.py imports torch at module level,
 # so importing it here would break this stdlib-only local evaluator.
 def parse(raw):
     text = raw.strip()

@@ -14,7 +14,7 @@ import json
 import random
 from pathlib import Path
 
-from roar.common import SHORT_PROMPT
+from train.common import SHORT_PROMPT
 from scripts.prelabel import RELEVANT_NOTE, SYSTEM_PROMPT, posting_input, read_jsonl, relevant_text
 
 PROMPTS = {"short": SHORT_PROMPT, "full": SYSTEM_PROMPT + RELEVANT_NOTE}

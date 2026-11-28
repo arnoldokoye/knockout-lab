@@ -1,7 +1,7 @@
 """Label the 80 answer-key postings with a base model (zero-shot) or base + LoRA adapter.
 
-python roar/predict.py --model Qwen/Qwen3-1.7B --adapter runs/x/adapter --prompt short --out preds/x.jsonl
-python roar/predict.py --model Qwen/Qwen3-1.7B --prompt full --out preds/zeroshot.jsonl
+python train/predict.py --model Qwen/Qwen3-1.7B --adapter runs/x/adapter --prompt short --out preds/x.jsonl
+python train/predict.py --model Qwen/Qwen3-1.7B --prompt full --out preds/zeroshot.jsonl
 Writes {"id", "raw", "labels" (parsed JSON or null), "seconds"} per posting.
 """
 

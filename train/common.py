@@ -1,5 +1,5 @@
-"""Shared helpers for the ROAR training and prediction scripts (no repo imports, so the
-roar/ folder plus data/sft/ is all that has to be copied to the cluster)."""
+"""Shared helpers for the training, prediction and export scripts (no repo imports, so the
+train/ folder plus data/sft/ is all a GPU machine needs)."""
 
 import json
 

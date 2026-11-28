@@ -1,7 +1,7 @@
 """Merge a LoRA adapter into the base model on CPU, render test80 prompts, and convert to f16 GGUF.
 
-LLAMA_CPP_DIR=/scratch/$USER/knockout/llama.cpp \
-  python code/roar/export.py --model Qwen/Qwen3-1.7B --adapter runs/q17/adapter --out runs/q17/export
+LLAMA_CPP_DIR=path/to/llama.cpp \
+  python train/export.py --model Qwen/Qwen3-1.7B --adapter runs/q17/adapter --out runs/q17/export
 """
 
 import argparse
@@ -34,7 +34,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", default="Qwen/Qwen3-1.7B")
     ap.add_argument("--adapter", type=Path, required=True)
-    ap.add_argument("--data", type=Path, default=Path("code/data/sft"))
+    ap.add_argument("--data", type=Path, default=Path("data/sft"))
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
 
@@ -75,7 +75,7 @@ def main() -> None:
     del model
     gc.collect()
 
-    # 2. Render the 80 test prompts exactly as roar/predict.py does with --prompt short.
+    # 2. Render the 80 test prompts exactly as train/predict.py does with --prompt short.
     t0 = time.monotonic()
     system = json.loads(prompts_json.read_text(encoding="utf-8"))["short"]
     rows = read_jsonl(test80_path)

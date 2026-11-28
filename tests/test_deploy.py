@@ -76,17 +76,17 @@ def test_llama_cpp_not_imported_at_module_load():
     assert "llama_cpp" not in sys.modules
 
 
-def test_short_prompt_matches_roar_common_text():
-    source = (REPO_ROOT / "roar" / "common.py").read_text(encoding="utf-8")
+def test_short_prompt_matches_train_common_text():
+    source = (REPO_ROOT / "train" / "common.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
-    roar_short = None
+    train_short = None
     for node in tree.body:
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id == "SHORT_PROMPT":
-                    roar_short = ast.literal_eval(node.value)
-    assert roar_short is not None
-    assert prompt.SHORT_PROMPT == roar_short
+                    train_short = ast.literal_eval(node.value)
+    assert train_short is not None
+    assert prompt.SHORT_PROMPT == train_short
 
 
 def test_render_prompt_exact_string_for_tiny_posting():
