@@ -26,5 +26,5 @@ git -C "$LLAMA_DIR" rev-parse HEAD > "$ROOT/llama.cpp.COMMIT"
 pip install "$LLAMA_DIR/gguf-py" sentencepiece protobuf
 
 test -f "$LLAMA_DIR/convert_hf_to_gguf.py"
-python -c "import gguf, sentencepiece, google.protobuf; print('gguf', gguf.__version__)"
+python -c "import gguf, sentencepiece, google.protobuf, importlib.metadata as m; print('gguf', m.version('gguf'))"
 echo "llama.cpp ready: $LLAMA_DIR ($(cat "$ROOT/llama.cpp.COMMIT"))"

@@ -13,11 +13,11 @@ Evaluated on 80 held-out postings (480 fields) with `scripts/score_preds.py`. `f
 | Qwen3-1.7B zero-shot (zs17) | 4/80 | 50.0% | 50.0% |
 | Qwen3-1.7B LoRA, 1,000 rows (q17-1k) | 80/80 | 80.6% | 89.0% |
 | Qwen3-1.7B LoRA, 4,286 rows (q17) | 80/80 | 88.8% | 93.5% |
-| Qwen3-4B LoRA (q4b) | pending | pending | pending |
+| Qwen3-4B LoRA, 4,286 rows (q4b) | 80/80 | 91.0% | 95.2% |
 | Teacher GPT-6.1 Terra | 80/80 | 94.8% | 96.9% |
 | GPT-6.2 Sol (*helped build the answer key, so inflated) | 80/80 | 96.2% | 97.1% |
 
-Scaling training data from 1,000 rows (`q17-1k`) to 4,286 rows (`q17`) raised `full` accuracy from 80.6% to 88.8%.
+Scaling training data from 1,000 rows (`q17-1k`) to 4,286 rows (`q17`) raised `full` accuracy from 80.6% to 88.8%. Moving from the 1.7B to the 4B base model on the same data raised it to 91.0%, which is 3.8 points below the teacher. The 4B run used batch 2 with 8 accumulation steps (same effective batch 16) to fit in 40 GB.
 
 Per-field correct out of 80:
 
@@ -27,6 +27,7 @@ Per-field correct out of 80:
 | zs17 | 2 | 64 | 36 | 51 | 63 | 24 |
 | q17-1k | 40 | 79 | 60 | 76 | 71 | 61 |
 | q17 | 64 | 79 | 65 | 78 | 74 | 66 |
+| q4b | 67 | 80 | 67 | 77 | 75 | 71 |
 | Terra | 69 | 80 | 75 | 79 | 76 | 76 |
 | Sol | 76 | 80 | 75 | 80 | 75 | 76 |
 
@@ -186,7 +187,6 @@ runs only with explicit approval; tests use the offline `fake` backend.
 
 Model weights are not published yet. Work in progress and planned next steps:
 
-- **Qwen3-4B LoRA (`q4b`).** The first attempt ran out of GPU memory at the epoch boundary. Rerunning with `--batch 2 --accum 8` (same effective batch 16) and a checkpoint saved each epoch.
 - **Quantization.** Export 4-bit GGUF weights and re-score CPU inference on the same 80 test postings.
 - **Deployment.** Package inference in Docker and AWS Lambda.
 - **Active learning.** Label and train on about 1,400 unused ATS postings from companies absent from the test set.
