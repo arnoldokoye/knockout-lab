@@ -13,6 +13,7 @@ Evaluated on 80 held-out postings (480 fields) with `scripts/score_preds.py`. `f
 | Qwen3-1.7B zero-shot (zs17) | 4/80 | 50.0% | 50.0% |
 | Qwen3-1.7B LoRA, 1,000 rows (q17-1k) | 80/80 | 80.6% | 89.0% |
 | Qwen3-1.7B LoRA, 4,286 rows (q17) | 80/80 | 88.8% | 93.5% |
+| q17 quantized to 4-bit GGUF (q17-q4, CPU-ready) | 80/80 | 86.9% | 93.1% |
 | Qwen3-4B LoRA, 4,286 rows (q4b) | 80/80 | 91.0% | 95.2% |
 | Teacher GPT-6.1 Terra | 80/80 | 94.8% | 96.9% |
 | GPT-6.2 Sol (*helped build the answer key, so inflated) | 80/80 | 96.2% | 97.1% |
@@ -27,6 +28,7 @@ Per-field correct out of 80:
 | zs17 | 2 | 64 | 36 | 51 | 63 | 24 |
 | q17-1k | 40 | 79 | 60 | 76 | 71 | 61 |
 | q17 | 64 | 79 | 65 | 78 | 74 | 66 |
+| q17-q4 | 60 | 79 | 64 | 78 | 72 | 64 |
 | q4b | 67 | 80 | 67 | 77 | 75 | 71 |
 | Terra | 69 | 80 | 75 | 79 | 76 | 76 |
 | Sol | 76 | 80 | 75 | 80 | 75 | 76 |
@@ -164,15 +166,22 @@ bash code/roar/setup_llamacpp.sh
 sbatch code/roar/export.sbatch q17
 ```
 
-Pull `/storage/work/$USER/knockout/q17-export` to `out/q17-export`, then quantize, serve, evaluate, and score locally on macOS (Homebrew `llama.cpp`):
+Quantize on the cluster too (builds `llama-quantize` from the same checkout and writes a SHA-256 file), then pull only the 4-bit file:
 
 ```sh
-brew install llama.cpp
-llama-quantize out/q17-export/model-f16.gguf out/q17-export/model-q4_k_m.gguf Q4_K_M
-llama-server -m out/q17-export/model-q4_k_m.gguf -c 4096 -t 4
+sbatch code/roar/quantize.sbatch q17 Q4_K_M
+scp <user>@submit.hpc.psu.edu:/storage/work/<user>/knockout/q17-export/model-q4_k_m.gguf model/model.gguf
+```
+
+Serve, evaluate, and score locally on macOS (Homebrew `llama.cpp`):
+
+```sh
+llama-server -m model/model.gguf -c 4096 -np 1
 python -m scripts.eval_gguf --prompts out/q17-export/prompts_test80.jsonl --out data/roar/preds/q17-q4.jsonl
 python -m scripts.score_preds data/gold.jsonl data/roar/preds/q17-q4.jsonl
 ```
+
+Q4_K_M shrinks the model from 3.3 GB to 1.0 GB and costs 1.9 points of `full` accuracy (88.8% to 86.9%); 429 of 480 fields are identical to the full-precision run. On an 8 GB M2 MacBook Pro under memory pressure it averaged 15.5 s per posting (median 14.8 s).
 
 ## Privacy
 
@@ -187,7 +196,6 @@ runs only with explicit approval; tests use the offline `fake` backend.
 
 Model weights are not published yet. Work in progress and planned next steps:
 
-- **Quantization.** Export 4-bit GGUF weights and re-score CPU inference on the same 80 test postings.
 - **Deployment.** Package inference in Docker and AWS Lambda.
 - **Active learning.** Label and train on about 1,400 unused ATS postings from companies absent from the test set.
 - **Integration.** Wire the model into the author's job-application tool.
