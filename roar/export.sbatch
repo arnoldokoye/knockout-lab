@@ -1,6 +1,5 @@
 #!/bin/bash
 #SBATCH --job-name=ko-export
-#SBATCH --account=YOUR_ALLOCATION
 #SBATCH --partition=standard
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G

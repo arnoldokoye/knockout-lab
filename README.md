@@ -133,7 +133,7 @@ Build the chat-format SFT files locally (no GPU):
 python3.14 -m scripts.make_sft
 ```
 
-Set up the cluster environment, cache base weights on the login node, and submit jobs (update the `#SBATCH` account line in `roar/*.sbatch` for your allocation):
+Set up the cluster environment, cache base weights on the login node, and submit jobs. The scripts name no Slurm account, so set yours first with `export SBATCH_ACCOUNT=<your_allocation>` or pass `sbatch -A <your_allocation>`:
 
 ```sh
 bash roar/setup.sh
@@ -205,6 +205,12 @@ The 4-bit model runs on AWS Lambda (us-east-2) as an arm64 container image built
 | Cost | about 69 GB-seconds per warm request, so Lambda's monthly free tier covers roughly 5,800 requests |
 
 The deployed function returned the same labels as the local Lambda emulator on the sample posting. Building llama.cpp for baseline armv8 instead of Graviton2 made the same request about 9 times slower in local testing.
+
+## What I learned
+
+The main thing I learned was how to measure a model before and after training. I froze an 80-posting test set from a later time window first, built the answer key, and scored every model with the same script, so each change came with a number. Untrained, `Qwen3-1.7B` scored 50.0% and produced valid JSON on only 4 of 80 postings. After fine-tuning on 4,286 teacher-labeled postings it scored 88.8%, about 32 points above the regex baseline and 6 points below the teacher model that labeled its data. The 4B model closed that gap to under 4 points.
+
+I also learned where the tradeoffs sit. Going from 1,000 to 4,286 training rows was worth about 8 points. Quantizing to 4-bit cut the model to a third of its size for about 2 points, and that is what made it small enough to run on AWS Lambda.
 
 ## Status and next steps
 

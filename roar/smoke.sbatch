@@ -1,6 +1,5 @@
 #!/bin/bash
 #SBATCH --job-name=ko-smoke
-#SBATCH --account=YOUR_ALLOCATION
 #SBATCH --partition=standard
 #SBATCH --gres=gpu:a100:1
 #SBATCH --cpus-per-task=4
