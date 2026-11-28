@@ -79,9 +79,9 @@ Example output shape (invented values):
 
 ## Method
 
-**Data and time split.** Public job postings came from the author's own job-search tracker. Posting text is not redistributed (`data/` and `out/` are gitignored). The training pool contains postings before 2026-10-09. The test set contains 80 postings from 2026-10-09 to 2026-11-19, 65 of which are Workday postings. Training postings came mostly from job aggregators, while the test set came from company ATS career sites.
+**Data and time split.** Public job postings came from my own job-search tracker. Posting text is not redistributed (`data/` and `out/` are gitignored). The training pool contains postings before 2026-10-09. The test set contains 80 postings from 2026-10-09 to 2026-11-19, 65 of which are Workday postings. Training postings came mostly from job aggregators, while the test set came from company ATS career sites.
 
-**Answer key.** `data/gold.jsonl` (80 postings x 6 fields = 480 fields) is model-built and human-audited on a small sample. Two independent model label sets (Claude Opus and GPT-6.2 Sol) were compared. The 72 disagreeing fields plus 15 re-check fields were settled by GPT-6.2 Astra (high reasoning) in a sealed setup. The author made 4 labeling-rule rulings (added to [LABELING_GUIDE.md](LABELING_GUIDE.md)) and ran a blind 20-field spot check: 10/20 matched on first pass, and after reviewing the differences against the posting and guide, the key was judged right on about 17/20. Fifteen fields were corrected in `gold_overrides.json`.
+**Answer key.** `data/gold.jsonl` (80 postings x 6 fields = 480 fields) is model-built and human-audited on a small sample. Two independent model label sets (Claude Opus and GPT-6.2 Sol) were compared. The 72 disagreeing fields plus 15 re-check fields were settled by GPT-6.2 Astra (high reasoning) in a sealed setup. I made 4 labeling-rule rulings (added to [LABELING_GUIDE.md](LABELING_GUIDE.md)) and ran a blind 20-field spot check. My first pass matched the key on 10 of 20 fields. After I checked each difference against the posting and the guide, I found the key was right on about 17 of 20. I corrected 15 fields in `gold_overrides.json`.
 
 **Teacher labels.** GPT-6.1 Terra (low reasoning) labeled 4,514 of 4,539 training-pool postings with 0 invalid outputs. Model calls ran sealed with a fresh temporary config, tools disabled, and a prompt-input leak check that fails closed. See [knockout/sealed_codex.py](knockout/sealed_codex.py).
 
@@ -222,4 +222,4 @@ Model weights are not published yet. Work in progress and planned next steps:
 
 - **More Lambda memory.** New AWS accounts are capped at 3,008 MB. At 10,240 MB Lambda allocates 6 vCPUs, which should cut warm latency.
 - **Active learning.** Label and train on about 1,400 unused ATS postings from companies absent from the test set.
-- **Integration.** Wire the model into the author's job-application tool.
+- **Integration.** Use the model to check eligibility in [jobhunt](https://github.com/arnoldokoye/jobhunt), my job-application tool.
