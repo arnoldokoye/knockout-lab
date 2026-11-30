@@ -186,3 +186,22 @@ aws ecr delete-repository \
 - **Lambda free tier:** 400,000 GB-seconds/month. At 10 GB memory and ~15 s per request (150 GB-seconds/request), roughly 2,600 requests/month fit within the free tier.
 - **ECR storage:** about $0.10 USD/GB-month for the container image.
 - **Cost cap:** reserved concurrency of 2 prevents runaway parallel invocations.
+
+## Deploy with AWS SAM
+
+`deploy/template.yaml` defines the same `arm64` Lambda container function, 3,008 MB memory, 300 s timeout, reserved concurrency of 2, basic execution role, and public Function URL as the manual CLI steps above. This template reproduces the manually deployed stack and has not itself been deployed yet.
+
+Prerequisites: AWS SAM CLI, Docker running locally, and the quantized model placed at `model/model.gguf` in the repository root.
+
+Run these commands from the repository root:
+
+```sh
+# Build the arm64 container image from deploy/Dockerfile with repo root as context
+sam build -t deploy/template.yaml
+
+# Invoke the built container locally with the synthetic sample event
+sam local invoke -e deploy/events/sample.json
+
+# Deploy interactively (select us-east-2, set DemoKey, and configure the ECR repository)
+sam deploy --guided
+```

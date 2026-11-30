@@ -1,0 +1,57 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: AWS SAM template for the knockout-lab quantized Qwen3-1.7B Lambda container function.
+
+Parameters:
+  DemoKey:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    Description: Shared secret required in the x-demo-key header for Function URL POST requests. Required, because handler.py accepts every POST when DEMO_KEY is empty and the Function URL is public.
+
+Resources:
+  # Least-privilege execution role: omitting Role and Policies lets SAM create an
+  # IAM role with only AWSLambdaBasicExecutionRole attached.
+  # FunctionName is intentionally omitted so CloudFormation generates a unique name
+  # and does not collide with an existing manually deployed knockout-lambda function.
+  KnockoutFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Architectures:
+        - arm64
+      MemorySize: 3008
+      Timeout: 300
+      ReservedConcurrentExecutions: 2
+      Environment:
+        Variables:
+          MODEL_NAME: knockout-q17-q4_k_m
+          DEMO_KEY: !Ref DemoKey
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - "*"
+          # AWS::Lambda::Url Cors.AllowMethods limits each method string to 6 characters,
+          # so OPTIONS is omitted here. Lambda Function URLs handle CORS preflight OPTIONS
+          # requests automatically, and deploy/handler.py also returns 204 for direct OPTIONS.
+          AllowMethods:
+            - GET
+            - POST
+          AllowHeaders:
+            - content-type
+            - x-demo-key
+    Metadata:
+      # Paths are relative to deploy/template.yaml: DockerContext ".." resolves to the
+      # repository root, and Dockerfile is resolved inside that context.
+      Dockerfile: deploy/Dockerfile
+      DockerContext: ..
+      DockerTag: latest
+
+Outputs:
+  KnockoutFunctionUrl:
+    Description: Public HTTPS Function URL for the knockout-lab Lambda function
+    Value: !GetAtt KnockoutFunctionUrl.FunctionUrl
+  KnockoutFunctionArn:
+    Description: ARN of the knockout-lab Lambda function
+    Value: !GetAtt KnockoutFunction.Arn
