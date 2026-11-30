@@ -2,6 +2,8 @@
 
 This project fine-tunes a 1.7B open model (`Qwen/Qwen3-1.7B`, LoRA) to extract six job-posting eligibility ("knockout") fields as JSON with verbatim quotes. On an 80-posting time-split test set (480 fields), the fine-tuned model reaches 88.8% field accuracy, up from 56.9% for a regex baseline and 50.0% for the same model untrained. The teacher model (GPT-6.1 Terra) scores 94.8%.
 
+The 4-bit GGUF build (3.3 GB to 1.0 GB, 86.9% accuracy) runs on AWS Lambda (arm64) at about 19x lower cost per posting than an Opus-class API call. See [What it extracts](#what-it-extracts) for sample output, [Deployment](#deployment) for the Lambda setup, and [Reproduce](#reproduce) to run the tests locally.
+
 ## Results
 
 Evaluated on 80 held-out postings (480 fields) with `scripts/score_preds.py`. `full` is field-level exact accuracy under lenient rules; `status` is `stated` / `not_stated` / `unclear` accuracy.
